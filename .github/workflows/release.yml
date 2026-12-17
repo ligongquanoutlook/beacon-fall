@@ -110,40 +110,41 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
           GH_REPO: ${{ github.repository }}
         run: |
-          node -e "
-            const fs = require('node:fs');
-            const path = require('node:path');
-            const dist = path.join('游戏项目', '桌面', '发行输出');
-            const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'update.json'), 'utf8'));
-            const tag = process.env.TAG;
-            const repo = process.env.GH_REPO;
-            const lines = [
-              '## 雾港尸潮 · ' + tag + '（Windows x64 试玩版）',
-              '',
-              '### 本次更新内容',
-              manifest.notes || '包含最新数值平衡与客户端优化。',
-              '',
-              '### 下载方式（二选一）',
-              '1. **标准安装程序（推荐首次下载）**：下载下方 `FogPort-Setup-' + tag + '.exe`，双击即可安装并创建桌面快捷方式（无需管理员权限，覆盖安装不丢存档）。',
-              '2. **绿色免安装版**：下载下方 `FogPort-Portable-' + tag + '.zip`，解压后双击「雾港尸潮.exe」即可直接游玩。',
-              '',
-              '### 客户端自动更新说明',
-              '- 已安装旧版客户端的试玩玩家**无需重新下载完整安装包**：联网打开游戏后会自动检测并提示一键热更新（也可随时按 `F10` 手动检查更新）。',
-              '- 更新过程自动校验 SHA-256 完整性，且完整保留 `存档/` 目录下的所有本地进度。',
-              '',
-              '### 校验信息',
-              '- 版本号：`v' + manifest.version + '`',
-              '- `FogPort-Win64.exe` SHA-256：`' + manifest.sha256 + '`',
-              '- 反馈与建议：欢迎在 [Issues](https://github.com/' + repo + '/issues) 提交关卡体验、数值难度或 Bug 反馈！'
-            ];
-            fs.writeFileSync(path.join(dist, 'RELEASE_NOTES.md'), lines.join('\n') + '\n', 'utf8');
-          "
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const dist = path.join('游戏项目', '桌面', '发行输出');
+          const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'update.json'), 'utf8'));
+          const tag = process.env.TAG;
+          const repo = process.env.GH_REPO;
+          const lines = [
+            '## 雾港尸潮 · ' + tag + '（Windows x64 试玩版）',
+            '',
+            '### 本次更新内容',
+            manifest.notes || '包含最新数值平衡与客户端优化。',
+            '',
+            '### 下载方式（二选一）',
+            '1. **标准安装程序（推荐首次下载）**：下载下方 `FogPort-Setup-' + tag + '.exe`，双击即可安装并创建桌面快捷方式（无需管理员权限，覆盖安装不丢存档）。',
+            '2. **绿色免安装版**：下载下方 `FogPort-Portable-' + tag + '.zip`，解压后双击「雾港尸潮.exe」即可直接游玩。',
+            '',
+            '### 客户端自动更新说明',
+            '- 已安装旧版客户端的试玩玩家**无需重新下载完整安装包**：联网打开游戏后会自动检测并提示一键热更新（也可随时按 `F10` 手动检查更新）。',
+            '- 更新过程自动校验 SHA-256 完整性，且完整保留 `存档/` 目录下的所有本地进度。',
+            '',
+            '### 校验信息',
+            '- 版本号：`v' + manifest.version + '`',
+            '- `FogPort-Win64.exe` SHA-256：`' + manifest.sha256 + '`',
+            '- 反馈与建议：欢迎在 [Issues](https://github.com/' + repo + '/issues) 提交关卡体验、数值难度或 Bug 反馈！'
+          ];
+          fs.writeFileSync(path.join(dist, 'RELEASE_NOTES.md'), lines.join('\n') + '\n', 'utf8');
+          '@ | node -
 
       - name: 发布或更新 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $dist = Join-Path "游戏项目" (Join-Path "桌面" "发行输出")
           $notesFile = Join-Path $dist "RELEASE_NOTES.md"
           $assets = @(
@@ -153,18 +154,26 @@ jobs:
             (Join-Path $dist "update.json")
           ) | Where-Object { Test-Path -LiteralPath $_ }
 
-          $exists = $true
-          try {
-            gh release view $env:TAG | Out-Null
-          } catch {
-            $exists = $false
+          Write-Host "准备上传资产（共 $($assets.Count) 个）："
+          $assets | ForEach-Object { Write-Host "  - $_" }
+          if ($assets.Count -eq 0) {
+            throw "未找到任何可上传的发行资产，请检查前一步生成日志。"
           }
+
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $env:TAG *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
 
           if ($exists) {
             Write-Host "Release $env:TAG 已存在，正在更新说明与覆盖上传资产..."
             gh release edit $env:TAG --title "雾港尸潮 $env:TAG" --notes-file $notesFile
-            gh release upload $env:TAG $assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release upload $env:TAG @assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             Write-Host "正在创建新 Release $env:TAG ..."
-            gh release create $env:TAG $assets --title "雾港尸潮 $env:TAG" --notes-file $notesFile --latest
+            gh release create $env:TAG @assets --title "雾港尸潮 $env:TAG" --notes-file $notesFile --latest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
