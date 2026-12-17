@@ -35,9 +35,68 @@ function gitCapture(args) {
   return { ok: res.status === 0, stdout: (res.stdout || '').trim(), stderr: (res.stderr || '').trim() };
 }
 
-function gitRun(args) {
-  const res = cp.spawnSync('git', args, { cwd: root, stdio: 'inherit' });
+function gitRun(args, extraEnv) {
+  const res = cp.spawnSync('git', args, {
+    cwd: root,
+    stdio: 'inherit',
+    env: extraEnv ? { ...process.env, ...extraEnv } : process.env
+  });
   return res.status === 0;
+}
+
+function detectWindowsProxy() {
+  const envProxy = (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy || '').trim();
+  if (envProxy) return { url: envProxy, source: '环境变量' };
+
+  const gitProxy = gitCapture(['config', '--get', 'https.proxy']).stdout || gitCapture(['config', '--get', 'http.proxy']).stdout;
+  if (gitProxy) return { url: gitProxy, source: 'Git 全局配置' };
+
+  const regKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
+  const en = cp.spawnSync('reg', ['query', regKey, '/v', 'ProxyEnable'], { encoding: 'utf8', windowsHide: true });
+  if (en.status !== 0 || !/0x1\b/i.test(en.stdout || '')) return { url: '', source: '' };
+
+  const srv = cp.spawnSync('reg', ['query', regKey, '/v', 'ProxyServer'], { encoding: 'utf8', windowsHide: true });
+  if (srv.status !== 0) return { url: '', source: '' };
+  const m = (srv.stdout || '').match(/ProxyServer\s+REG_SZ\s+(.+)/i);
+  if (!m) return { url: '', source: '' };
+  let raw = m[1].trim();
+  if (!raw) return { url: '', source: '' };
+
+  if (raw.includes('=')) {
+    const map = {};
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx > 0) map[part.slice(0, idx).trim().toLowerCase()] = part.slice(idx + 1).trim();
+    }
+    if (map.https) raw = map.https;
+    else if (map.http) raw = map.http;
+    else if (map.socks) raw = `socks5h://${map.socks.replace(/^socks5?h?:\/\//i, '')}`;
+    else return { url: '', source: '' };
+  }
+
+  if (!/^[a-z0-9]+:\/\//i.test(raw)) raw = `http://${raw}`;
+  return { url: raw, source: 'Windows 系统代理' };
+}
+
+function normalizeProxyInput(raw) {
+  const s = (raw || '').trim();
+  if (!s || /^(direct|none|off)$/i.test(s)) return '';
+  if (/^\d{2,5}$/.test(s)) return `http://127.0.0.1:${s}`;
+  if (!/^[a-z0-9]+:\/\//i.test(s)) return `http://${s}`;
+  return s;
+}
+
+function gitPush(pushArgs, proxyUrl) {
+  const prefix = ['-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=524288000'];
+  const env = {};
+  if (proxyUrl) {
+    prefix.push('-c', `http.proxy=${proxyUrl}`, '-c', `https.proxy=${proxyUrl}`);
+    env.HTTP_PROXY = proxyUrl;
+    env.HTTPS_PROXY = proxyUrl;
+    env.http_proxy = proxyUrl;
+    env.https_proxy = proxyUrl;
+  }
+  return gitRun([...prefix, 'push', ...pushArgs], proxyUrl ? env : null);
 }
 
 function parseRepoInput(raw) {
@@ -277,20 +336,36 @@ async function main() {
     }
 
     const branch = gitCapture(['branch', '--show-current']).stdout || 'main';
+    const detected = detectWindowsProxy();
+    let activeProxy = detected.url;
+    if (activeProxy) {
+      console.log(`\n[网络] 检测到${detected.source}：${activeProxy}，将自动用于本次 Git 推送。`);
+    }
+
     console.log(`\n正在推送分支 ${branch}（首次推送会弹出浏览器登录 GitHub，请按提示授权）...`);
-    if (!gitRun(['push', '-u', 'origin', branch])) {
+    let pushed = gitPush(['-u', 'origin', branch], activeProxy);
+    if (!pushed) {
+      console.log('\n[网络提示] 推送分支失败（常见原因是 Git 未走本机代理导致连接被重置）。');
+      const retryInput = await ui.ask('若本机开着代理，可输入代理端口（如 7897 / 7890 / 10809）立即重试，直接回车放弃');
+      if (retryInput) {
+        activeProxy = normalizeProxyInput(retryInput);
+        console.log(activeProxy ? `\n正在通过代理 ${activeProxy} 重新推送分支 ${branch}...` : `\n正在直连重新推送分支 ${branch}...`);
+        pushed = gitPush(['-u', 'origin', branch], activeProxy);
+      }
+    }
+    if (!pushed) {
       console.error('\n[推送分支失败] 常见原因与处理：');
       console.error(`  1. 还未在 GitHub 创建名为 ${repo} 的仓库 -> 请先去 https://github.com/new 创建空仓库。`);
       console.error('  2. 建库时勾选了 Add a README file 导致历史冲突 -> 可在命令行执行:');
       console.error(`     git pull origin ${branch} --allow-unrelated-histories`);
       console.error('     合并后再双击本脚本重试。');
-      console.error('  3. 网络连接 GitHub 超时 -> 请确认网络或代理状态后重试。');
+      console.error('  3. 网络连接 GitHub 超时或被重置 -> 请开启代理的 TUN 模式，或在上方重试处输入本地代理端口。');
       return 1;
     }
 
     console.log(`\n正在创建并推送发布标签 ${verInfo.tag}...`);
     if (!gitRun(['tag', '-f', verInfo.tag])) throw new Error('创建标签失败');
-    if (!gitRun(['push', 'origin', verInfo.tag, '--force'])) {
+    if (!gitPush(['origin', verInfo.tag, '--force'], activeProxy)) {
       throw new Error('推送标签失败，请检查网络或仓库写入权限。');
     }
 
