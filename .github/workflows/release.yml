@@ -1,0 +1,170 @@
+name: Build and Release Windows Client
+
+on:
+  push:
+    tags:
+      - 'V*'
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布标签（留空则读取 release.config.json 中的 tag，例如 V19.4）'
+        required: false
+        type: string
+      notes:
+        description: '本次更新说明（留空则读取 release.config.json 中的 notes）'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 同步发行配置与版本号
+        id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const cfgPath = path.join('游戏项目', '桌面', 'release.config.json');
+            const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+            const [owner, repo] = (process.env.GH_REPO || '').split('/');
+            if (owner) cfg.owner = owner;
+            if (repo) cfg.repo = repo;
+
+            let tag = (process.env.INPUT_TAG || '').trim();
+            if (!tag && process.env.REF_TYPE === 'tag') tag = (process.env.REF_NAME || '').trim();
+            if (!tag) tag = (cfg.tag || 'V19.4').trim();
+            cfg.tag = tag;
+
+            const rawVer = tag.replace(/^[vV]/, '').split('-')[0];
+            const parts = rawVer.split('.').map(n => parseInt(n, 10)).filter(n => !Number.isNaN(n));
+            if (parts.length >= 2) {
+              while (parts.length < 3) parts.push(0);
+              cfg.version = parts.slice(0, 3).join('.');
+            }
+
+            if ((process.env.INPUT_NOTES || '').trim()) {
+              cfg.notes = process.env.INPUT_NOTES.trim();
+            }
+
+            fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, 'tag=' + cfg.tag + '\n');
+            fs.appendFileSync(out, 'version=' + cfg.version + '\n');
+            console.log('已同步 release.config.json:', cfg);
+          "
+
+      - name: 构建离线单文件 HTML
+        run: |
+          Set-Location -LiteralPath "游戏项目"
+          node 构建.cjs
+
+      - name: 编译 Windows 桌面客户端 EXE
+        run: |
+          Set-Location -LiteralPath "游戏项目"
+          node 桌面/打包.cjs
+
+      - name: 检查或安装 Inno Setup 6
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            Write-Host "未预装 Inno Setup 6，正在通过 Chocolatey 安装..."
+            choco install innosetup -y --no-progress
+          } else {
+            Write-Host "已就绪: $iscc"
+          }
+
+      - name: 生成安装程序、绿色便携包与更新清单
+        run: |
+          Set-Location -LiteralPath "游戏项目"
+          node 桌面/生成发行包.cjs
+
+      - name: 准备 Release 发布说明
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const dist = path.join('游戏项目', '桌面', '发行输出');
+            const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'update.json'), 'utf8'));
+            const tag = process.env.TAG;
+            const repo = process.env.GH_REPO;
+            const lines = [
+              '## 雾港尸潮 · ' + tag + '（Windows x64 试玩版）',
+              '',
+              '### 本次更新内容',
+              manifest.notes || '包含最新数值平衡与客户端优化。',
+              '',
+              '### 下载方式（二选一）',
+              '1. **标准安装程序（推荐首次下载）**：下载下方 `FogPort-Setup-' + tag + '.exe`，双击即可安装并创建桌面快捷方式（无需管理员权限，覆盖安装不丢存档）。',
+              '2. **绿色免安装版**：下载下方 `FogPort-Portable-' + tag + '.zip`，解压后双击「雾港尸潮.exe」即可直接游玩。',
+              '',
+              '### 客户端自动更新说明',
+              '- 已安装旧版客户端的试玩玩家**无需重新下载完整安装包**：联网打开游戏后会自动检测并提示一键热更新（也可随时按 `F10` 手动检查更新）。',
+              '- 更新过程自动校验 SHA-256 完整性，且完整保留 `存档/` 目录下的所有本地进度。',
+              '',
+              '### 校验信息',
+              '- 版本号：`v' + manifest.version + '`',
+              '- `FogPort-Win64.exe` SHA-256：`' + manifest.sha256 + '`',
+              '- 反馈与建议：欢迎在 [Issues](https://github.com/' + repo + '/issues) 提交关卡体验、数值难度或 Bug 反馈！'
+            ];
+            fs.writeFileSync(path.join(dist, 'RELEASE_NOTES.md'), lines.join('\n') + '\n', 'utf8');
+          "
+
+      - name: 发布或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          $dist = Join-Path "游戏项目" (Join-Path "桌面" "发行输出")
+          $notesFile = Join-Path $dist "RELEASE_NOTES.md"
+          $assets = @(
+            (Join-Path $dist "FogPort-Setup-$env:TAG.exe"),
+            (Join-Path $dist "FogPort-Portable-$env:TAG.zip"),
+            (Join-Path $dist "FogPort-Win64.exe"),
+            (Join-Path $dist "update.json")
+          ) | Where-Object { Test-Path -LiteralPath $_ }
+
+          $exists = $true
+          try {
+            gh release view $env:TAG | Out-Null
+          } catch {
+            $exists = $false
+          }
+
+          if ($exists) {
+            Write-Host "Release $env:TAG 已存在，正在更新说明与覆盖上传资产..."
+            gh release edit $env:TAG --title "雾港尸潮 $env:TAG" --notes-file $notesFile
+            gh release upload $env:TAG $assets --clobber
+          } else {
+            Write-Host "正在创建新 Release $env:TAG ..."
+            gh release create $env:TAG $assets --title "雾港尸潮 $env:TAG" --notes-file $notesFile --latest
+          }

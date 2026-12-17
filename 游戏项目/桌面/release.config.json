@@ -1,0 +1,11 @@
+{
+  "version": "19.4.0",
+  "tag": "V19.4",
+  "owner": "ligongquanoutlook",
+  "repo": "beacon-fall",
+  "notes": "V19.4 强压试玩版：全面上调怪物生命、攻伤、攻速、移速、波次密度、抗性与治疗强度；新增客户端联网自动检测与一键更新功能。",
+  "mirrors": [
+    "https://ghfast.top/",
+    "https://gh-proxy.com/"
+  ]
+}

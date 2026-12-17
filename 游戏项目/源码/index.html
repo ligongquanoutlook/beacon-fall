@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06151e">
+<title>雾港尸潮 · 穿云机群 V19.4 · 50 关与无尽尸潮</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="diskWarning" hidden role="alert">存档异常，请在地图的存档管理中导出进度</div>
+<div id="backdrop"></div>
+<canvas id="weather" aria-hidden="true"></canvas>
+<div id="system">
+  <div class="broadcast"><i data-i="radio"></i><span>雾港应急广播</span><b>FM 107.3</b></div>
+  <div class="systems">
+    <button class="icon-btn" id="videoOptions" aria-label="画质与反馈" title="画质与反馈" data-i="gear"></button>
+    <button class="icon-btn" id="deskSave" title="存档与迁移" aria-label="存档与迁移" data-i="save"></button>
+    <button class="icon-btn audio" aria-label="开启声音" title="开启声音" data-i="mute"></button>
+    <button class="icon-btn" id="full" title="全屏" aria-label="全屏" data-i="full"></button>
+  </div>
+</div>
+<main id="home">
+  <div class="intro">
+    <h1 aria-label="雾港尸潮">
+      <svg viewBox="0 0 464 126" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <filter id="dust"><feTurbulence type="fractalNoise" baseFrequency=".48 .42" numOctaves="3" seed="21"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="6" intercept="-1.48"/><feFuncG type="linear" slope="6" intercept="-1.48"/><feFuncB type="linear" slope="6" intercept="-1.48"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer></filter>
+          <mask id="grain" maskUnits="userSpaceOnUse" x="0" y="0" width="464" height="126">
+            <rect width="464" height="126" fill="white"/><rect width="464" height="126" filter="url(#dust)"/>
+            <path d="M-10 98L88 72 29 91M177 39l106-29-48 15M312 101l148-45-93 31M377 91l22-8 16-2M0 27l60-7-50 8M89 117l78-10-67 11" fill="black"/>
+          </mask>
+        </defs>
+        <g mask="url(#grain)"><g transform="translate(17 0) skewX(-9)" font-size="111" font-weight="900" stroke-width="1.2" paint-order="stroke" stroke-linejoin="bevel">
+          <text x="0" y="101" fill="#fff5dd" stroke="#fff5dd">雾港</text>
+          <text x="220" y="101" fill="#ff5229" stroke="#ff5229">尸潮</text>
+        </g></g>
+      </svg>
+    </h1>
+    <div class="enname"><em></em><b>BEACON FALL</b><em></em></div>
+    <p class="story"><b>穿云机群 <small>V19.4</small></b><span>10 章 50 关</span><strong>每站 15 波</strong></p>
+    <div class="homeActions">
+      <button id="start" class="primary"><i data-i="play"></i>进入战役<i data-i="chev"></i></button>
+      <button id="manual" class="outline"><i data-i="book"></i>生存手册</button>
+    </div>
+    <div class="mainDeck" aria-label="整备与出战">
+      <button id="libraryHome">技能图谱</button>
+      <button id="gearHome">装备库</button>
+      <button id="seeHero">英雄</button>
+      <button id="abyssHome">深渊</button>
+    </div>
+    <div class="labHome"><button id="riftDemo"><i data-i="play"></i>黑洞试演<i data-i="chev"></i></button><button id="novaHome"><i data-i="link"></i>超级融合<i data-i="chev"></i></button></div>
+    <div id="pathNotice" role="status" hidden></div>
+    <div id="high" hidden></div>
+  </div>
+</main>
+<section id="camp" hidden>
+  <div class="capbar">
+    <button id="back" class="icon-btn" aria-label="返回首页" data-i="back"></button>
+    <div class="capname"><i data-i="beacon"></i>雾港战役</div>
+    <div id="wallet"></div>
+    <button id="fieldBook" class="icon-btn" aria-label="生存手册" data-i="book"></button>
+    <button id="archive" class="icon-btn" aria-label="存档管理" data-i="save"></button>
+  </div>
+  <div id="page"></div>
+  <nav id="nav" aria-label="营地"></nav>
+  <div id="toast" role="status" hidden></div>
+</section>
+<div id="scene" hidden>
+  <aside id="info" class="side">
+    <small class="eyebrow"><i data-i="beacon"></i><span id="district"></span></small>
+    <h2 id="siteName"></h2>
+    <div id="battleParty"></div><div class="manifest">
+      <div class="subtle" id="waveHeading">防守进度</div>
+      <div id="stages"></div>
+    </div>
+    <div class="hint"><span><kbd>点击</kbd> 锁定僵尸</span><span><kbd>空格</kbd> 潮盾</span><span><kbd>Q</kbd> 队长技</span><span><kbd>ESC</kbd> 暂停</span></div>
+  </aside>
+  <article id="stage">
+    <canvas id="field" width="960" height="1708" aria-label="西堤码头，点选僵尸集火，点空地取消"></canvas>
+    <header class="hud">
+      <div class="line1">
+        <div id="wave"><i data-i="wave"></i><strong id="nWave">01</strong> / <span id="nTotal">15</span> 波</div>
+        <div id="score"><i data-i="skull"></i><b id="nKill">0</b></div>
+        <button id="autoCaptain" aria-pressed="true" title="队长技能自动释放">队长自动</button>
+        <button id="speed" title="切换速度" aria-label="切换速度">1×</button>
+        <button id="pause" title="暂停" aria-label="暂停" data-i="pause"></button>
+      </div>
+      <div class="supply"><b id="level"></b><div class="meter"><span id="xp"></span></div><span id="until"></span></div>
+      <div class="captain" hidden id="captain"><i data-i="skull"></i><b id="bossName">沉船长</b><div class="meter"><span id="bossHp"></span></div><small id="bossLife"></small></div>
+    </header>
+    <div id="danger" hidden></div>
+    <div id="chain" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <div id="cue" hidden></div>
+    <div class="base">
+      <div class="condition">
+        <div class="wall-label"><i data-i="shield"></i>耐久<span id="shieldHP"></span><b id="hp"></b></div>
+        <div class="meter"><span id="health"></span></div>
+        <div id="pocket"></div><div id="bondHud" hidden></div>
+      </div>
+      <button id="command" hidden></button>
+      <button id="horn" title="潮盾 · 防线免伤 3.5 秒，每局一次（空格）"><i data-i="shield"></i><span id="blow">潮盾 ×1</span><small id="autoBlow">自动雾笛</small></button>
+    </div>
+  </article>
+  <aside id="loadout" class="side">
+    <small class="eyebrow"><i data-i="box"></i> 战地补给</small>
+    <div id="kit"></div>
+  </aside>
+</div>
+<div id="layer" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="panel"></section>
+</div>
+<img id="cinders" alt="" hidden src="cinders.png">
+<img id="salvage" alt="" hidden src="salvage.png">
+<script src="expedition.js"></script>
+<script src="abyss.js"></script>
+<script src="forge.js"></script>
+<script src="airWing.js"></script>
+<script src="mutations.js"></script>
+<script src="vault.js"></script>
+<script src="awakening.js"></script>
+<script src="watch.js"></script>
+<script src="pact.js"></script>
+<script src="tides.js"></script>
+<script src="campaign.js"></script>
+<script src="deepSea.js"></script>
+<script src="fronts.js"></script>
+<script src="surge.js"></script>
+<script src="starfall.js"></script>
+<script src="aurora.js"></script>
+<script src="engine.js"></script>
+<script src="elements.js"></script>
+<script src="astral.js"></script>
+<script src="watchArt.js"></script>
+<script src="pactArt.js"></script>
+<script src="tideArt.js"></script>
+<script src="frontArt.js"></script>
+<script src="mutationArt.js"></script>
+<script src="skyArt.js"></script>
+<script src="matter.js"></script>
+<script src="starArt.js"></script>
+<script src="surgeArt.js"></script>
+<script src="auroraArt.js"></script>
+<script src="breakwater.js"></script>
+<script src="salvage.js"></script>
+<script src="render.js"></script>
+<script src="locker.js"></script>
+<script src="academy.js"></script>
+<script src="gallery.js"></script>
+<script src="forgePanel.js"></script>
+<script src="camp.js"></script>
+<script src="showcase.js"></script>
+<script src="sanctum.js"></script>
+<script src="paths.js"></script>
+<script src="frontTrial.js"></script>
+<script src="audio.js"></script>
+<script src="mutationLab.js"></script>
+<script src="tidePanel.js"></script>
+<script src="library.js"></script>
+<script src="polarPanel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
