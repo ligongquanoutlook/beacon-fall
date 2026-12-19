@@ -90,15 +90,29 @@ function disk(c,x,y,r,rank,t,fade,top=false,artifact=0){
      const b=rand(i+150),life=fract(rand(i+71)-t*(.11+.105*b+.013*l)),v=.145+.855*life;
      const th=i*2.4+speed-3.62*Math.log(.04+v),u=cos(th)*r*v,w=sin(th)*r*v;
      const alpha=cap(life*8)*cap((1-life)*7),s=(.34+b*b*1.47)*strength;
-     c.save();c.globalAlpha*=alpha*.84;
-     if(i%11===0){halo(c,u,w,s*9,hot,.7);if(l>=4&&i%22===0)star(c,u,w,s*3,white)}
-     c.fillStyle=i%4?hot:white;c.fillRect(u-s*.5,w-s*.5,s,s);c.restore()
+    c.save();c.globalAlpha*=alpha*.84;
+    if(i%11===0){halo(c,u,w,s*9,hot,.7);if(l>=4&&i%22===0)star(c,u,w,s*3,white)}
+    if(i%7===0){c.strokeStyle=i%4?hot+'8c':white+'a8';c.lineWidth=.7;c.beginPath();c.moveTo(u*1.24,w*1.24);c.lineTo(u,w);c.stroke()}
+    c.fillStyle=i%4?hot:white;c.fillRect(u-s*.5,w-s*.5,s,s);c.restore()
    }
    if(l>=4||artifact)for(let i=0;i<11;i++){
      const q=.19+.61*fract(rand(i+50)-t*.21),p=speed+i*2.39-3.2*Math.log(q+.11);
      halo(c,r*q*cos(p),r*q*sin(p),r*(.042+rand(i)*.10),i%2?hot:hue,.27)
    }
- }else{
+   // 引力透镜弧与吸积盘高光：暗核边缘更硬，外圈仍保持气体层次。
+   c.save();c.globalCompositeOperation='lighter';
+   const arcAlpha=c.globalAlpha;
+   for(let j=0;j<3;j++){
+     const rr=a*(1.18+j*.18),start=speed*(j?-.73:1.17)+j*2.1;
+     c.globalAlpha=arcAlpha*(j?.22:.44);c.lineWidth=Math.max(.7,a*(j?.018:.032));
+     c.strokeStyle=j===1?white:hot;c.beginPath();c.arc(0,0,rr,start,start+(j?1.12:2.35));c.stroke()
+   }
+   c.restore();
+   c.save();c.globalCompositeOperation='source-over';
+   const rim=c.createRadialGradient(0,0,a*.78,0,0,a*1.18);
+   rim.addColorStop(0,'#02010600');rim.addColorStop(.68,'#020106c9');rim.addColorStop(.86,'#09030ee8');rim.addColorStop(1,hot+'00');
+   c.fillStyle=rim;c.fillRect(-a*1.2,-a*1.2,a*2.4,a*2.4);c.restore()
+  }else{
    // 近核热气被遮挡，最后绘制完全不透明的暗面，免受其他效果的叠色影响。
    c.globalCompositeOperation='lighter';
    const g=c.createRadialGradient(0,0,a*.92,0,0,a*(2.65+.14*l));

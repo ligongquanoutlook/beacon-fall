@@ -17,7 +17,7 @@ const route=(g,k)=>g.paths[keys.indexOf(k)];
 const name=(g,k)=>branches[k]?.[route(g,k)]?.[0]||'';
 const color={meteor:'#ff9950',arc:'#65dbff',frost:'#84ffef',rift:'#df95ff',drone:'#ffd864',siren:'#aea7ff'};
 const mutants=[
- {name:'铁脊',color:'#ffbb5b',desc:'重甲减伤 78%，第 5 次命中或鸣笛破甲'},
+ {name:'铁脊',color:'#ffbb5b',desc:'重甲减伤 58%，第 5 次命中或鸣笛破甲，破甲后震慑并易伤 35%'},
  {name:'奔袭',color:'#ff7467',desc:'蓄势后高速冲刺，冰冻或感电可中断'},
  {name:'孢心',color:'#9cef84',desc:'高频大幅治疗周围同伴，灼烧可大幅削弱治疗'}
 ];
@@ -25,12 +25,12 @@ function firstScale(tier,hunt,night){
  return (night?[1,1.49,2.06]:hunt?[1,1.38,1.78]:[1,1.46,2.02])[tier]
 }
 const trialScale=night=>night?1.52:1.36;
-// 各层按原有减伤百分比同比提高。单层最高 90%，守卫的穿透在此基础上扣除。
-const protection=pct=>Math.min(90,pct*1.5);
+// V20 软克制基线：保留属性策略区分，避免非克制流派被高额减伤彻底卡死；破甲后给予易伤与战术返还。
+const protection=pct=>Math.min(75,pct);
 const defense=Object.freeze({
- fire:78,ice:82,crystal:90,frozen:45,mainCrystal:68,
- salt:82,plating:78,formation:80,
- carapace:85,eclipse:90,escort:90
+ fire:58,ice:62,crystal:68,frozen:34,mainCrystal:50,
+ salt:60,plating:58,formation:62,
+ carapace:65,eclipse:72,escort:72
 });
 function eliteFor(wave,tier,trial,area){
  if(!trial&&(!tier||tier===1&&wave%2===0))return -1;
@@ -66,8 +66,15 @@ function around(g,z,r){
 function hit(g,z,source,dmg){
  if(z.plating&&source!=='fuse'){
    z.plating=source==='horn'?0:z.plating-1;
-   if(z.plating)dmg*=(100-defense.plating)/100;else g.emit('crack',{z})
+   if(z.plating)dmg*=(100-defense.plating)/100;
+   else{
+     z.sunder=Math.max(z.sunder||0,4.5);
+     g.control(z,'horn',.6);
+     g.emit('crack',{z,shatter:true});
+     g.onBreak?.(z,'plating')
+   }
  }
+ if(z.sunder>0&&source!=='fuse')dmg*=1.35;
  if(source==='meteor'){
    z.ember=g.skills.meteor*2+3;z.pulses=2;z.burnNext=Math.min(z.burnNext>0?z.burnNext:.4,.4)
  }
@@ -115,7 +122,8 @@ function step(g,dt){
      z.burnNext+=.4;z.pulses--;g.damage(z,z.ember,'fire')
    }
    if(z.scorch>0)z.scorch=Math.max(0,z.scorch-dt);
-   if(z.charge>0)z.charge=Math.max(0,z.charge-dt)
+   if(z.charge>0)z.charge=Math.max(0,z.charge-dt);
+   if(z.sunder>0)z.sunder=Math.max(0,z.sunder-dt)
  }
  for(const f of g.mists){
    f.life-=dt;f.tick-=dt;if(f.tick>0)continue;

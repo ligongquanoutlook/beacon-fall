@@ -107,8 +107,13 @@ function surgeArt(c,{line,poly,oval,ring,glow,shard,crown,sigil,zombie}){
        for(let i=0;i<3;i++)bolt(x,-37,Math.sin(i*3.87+Math.floor(t*18))*28,3,t+i,'#68bfff',1.4);
        if(f<.28)crown(0,-21,20+16*f,6,f,'#8debff',7)
      }
-   }else draw(1.46*(1-(1-f)**2),side*f*17,-12*Math.sin(pi*f),.91,.99-f*.3);
-   c.restore()
+  }else draw(1.46*(1-(1-f)**2),side*f*17,-12*Math.sin(pi*f),.91,.99-f*.3);
+  if(f>.38&&f<.9&&a.finish!=='void'&&a.finish!=='ice'){
+    const dust=clamp((f-.38)/.3)*(1-clamp((f-.62)/.28));
+    c.save();c.globalAlpha*=.22*dust;c.translate(side*10*f,0);c.scale(1,.32);
+    ring(0,0,10+18*f,'#9fb8b6',1.4);c.restore()
+  }
+  c.restore()
  }
  function plane(x,y,s,col){Breakwater.craft(c,x,y,-pi*.5,s,col,0)}
  function blaze(f){

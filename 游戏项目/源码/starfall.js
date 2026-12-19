@@ -69,15 +69,16 @@ function amend(g,z,n,source){
  const k=kind(g,source);
  if(g.sky&&g.wave>=3){
   if(g.sky.up.includes(k))n*=1.35;
-  else if(g.sky.down===k)n*=.60
+  else if(g.sky.down===k)n*=.75
  }
  if(z.kind==='b'&&z.carapace>0){
   const a=shell(g.area);
   if(a.keys.includes(k)){
    z.carapace=0;z.exposed=4.5;g.star.broke++;g.emit('unseal',{z,weak:a.weak});
+   g.onBreak?.(z,'carapace')
   }else n*=(100-g.defense.carapace)/100
  }
- if(z.exposed>0)n*=1.45;
+ if(z.exposed>0)n*=1.55;
  return n
 }
 function phase(g,z){

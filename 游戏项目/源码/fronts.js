@@ -3,7 +3,7 @@ function createFronts(live,entry){
 'use strict';
 const types=[
  {name:'逐浪旗手',tag:'疾行',color:'#ff8760',weak:'frost',icon:'wave',unit:'相连者移速提高 65%',move:'怒潮奔袭',spell:'全队加速 85%，持续 4.5 秒',team:'江澜牵制前排，冰潮或霜环塔可切断加速。'},
- {name:'铆甲卫长',tag:'护盾',color:'#ffcf61',weak:'arc',icon:'shield',unit:'相连者受到的伤害降低 80%',move:'铁幕封港',spell:'全队减伤 80%，持续 4.5 秒',team:'必须用雷电或电涌塔破阵，否则极难击穿护盾。'},
+ {name:'铆甲卫长',tag:'护盾',color:'#ffcf61',weak:'arc',icon:'shield',unit:'相连者受到的伤害降低 62%',move:'铁幕封港',spell:'全队减伤 62%，持续 4.5 秒',team:'雷电或电涌塔可切断护盾连线并触发破阵回报。'},
  {name:'白潮医师',tag:'治疗',color:'#7dffae',weak:'meteor',icon:'plus',unit:'每 1.6 秒为伤员恢复 33% 生命',move:'复苏潮汐',spell:'首领回复 14% 生命，随从回复 55%',team:'火雨灼烧可削减 85% 治疗并封锁连线。'},
  {name:'余烬祭司',tag:'燃袭',color:'#ff9854',weak:'frost',icon:'sun',unit:'借同伴的火种向防线抛出余烬',move:'焚港火雨',spell:'向防线连续投下三团火焰',team:'冰潮熄灭火种，沈青的护盾能抵挡余烬。'},
  {name:'寄巢母体',tag:'孵化',color:'#da9dff',weak:'arc',icon:'rift',unit:'相连者倒下时孵出幼体，最多 3 只',move:'深巢裂变',spell:'从路口召来分裂者和两只疾行者',team:'先用雷电破阵，再清理聚在一起的尸群。'}
@@ -120,7 +120,7 @@ function take(g,z,source,dmg){
  const f=g.front;
  if(!f.allowed||!live(z))return dmg;
  if(z===f.head&&matches(g,z.banner,source)){
-   if(!f.shown){f.shown=true;f.silenced++;g.emit('disrupt',{z,k:z.banner})}
+   if(!f.shown){f.shown=true;f.silenced++;g.emit('disrupt',{z,k:z.banner});g.onBreak?.(z,'disrupt')}
    f.mute=3;f.mates=[]
  }
  if(z===g.boss){
@@ -134,13 +134,14 @@ function take(g,z,source,dmg){
      if(n){
        f.charges=Math.max(0,f.charges-n);
        if(!f.charges){
-         f.broken++;release(g);f.core=null;f.open=3.5;f.delay=3;
+         f.broken++;release(g);f.core=null;f.open=4;f.delay=3;
          for(const a of g.active())g.control(a,'front',a===z?.7:1.2);
-         g.emit('shatter',{z,k})
+         g.emit('shatter',{z,k});
+         g.onBreak?.(z,'shatter')
        }else g.emit('dent',{z,k})
      }
    }
-   if(f.open)dmg*=1.45
+   if(f.open)dmg*=1.55
  }
  if(z.armorUntil>g.clock||f.head?.banner===1&&joined(g,z))dmg*=(100-g.defense.formation)/100;
  return dmg

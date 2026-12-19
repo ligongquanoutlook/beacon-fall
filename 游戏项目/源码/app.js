@@ -50,12 +50,17 @@
     return '<svg viewBox="0 0 24 24" fill="'+(['pause','play'].includes(k)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
   }
   document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
-  const inPC=location.origin==='https://fogport.example'&&!!window.chrome?.webview;
+  const inWin=location.origin==='https://fogport.example'&&!!window.chrome?.webview;
+  const inMac=!!(window.webkit?.messageHandlers?.fogMac&&window.__fogMac);
+  const inPC=inWin||inMac;
   const state={ok:true,pc:inPC,book:null,recovered:false},stats=Voyage.fresh();
   let lastSave=null;
-  function desktopEvent(msg){if(inPC)window.chrome.webview.postMessage(msg)}
+  function desktopEvent(msg){
+    if(inWin)window.chrome.webview.postMessage(msg);
+    else if(inMac)window.webkit.messageHandlers.fogMac.postMessage({type:'event',msg})
+  }
   try{
-    if(inPC){
+    if(inWin){
       state.book=window.chrome.webview.hostObjects.sync.fogJournal;
       lastSave=state.book.Read();
       try{
@@ -63,6 +68,15 @@
         else if(state.book.Previous())throw Error('主档缺失')
       }catch{
         Object.assign(stats,Voyage.parse(state.book.Previous()));state.recovered=true
+      }
+    }else if(inMac){
+      state.book=window.__fogMac;
+      lastSave=state.book.read||'';
+      try{
+        if(lastSave)Object.assign(stats,Voyage.parse(lastSave));
+        else if(state.book.previous)throw Error('主档缺失')
+      }catch{
+        Object.assign(stats,Voyage.parse(state.book.previous));state.recovered=true
       }
     }else{
       lastSave=localStorage.getItem(Voyage.KEY);
@@ -75,9 +89,13 @@
     try{
       if(!state.ok)throw Error('存档不可写');
       const raw=JSON.stringify(stats);
-      if(inPC){
+      if(inWin){
         Voyage.parse(raw);
         if(state.book.Store(lastSave,raw,state.recovered)!=='ok')throw Error('存档未写入');
+        state.recovered=false;
+      }else if(inMac){
+        Voyage.parse(raw);
+        window.webkit.messageHandlers.fogMac.postMessage({type:'store',raw});
         state.recovered=false;
       }else{
         if(localStorage.getItem(Voyage.KEY)!==lastSave)throw Error('另一个游戏窗口已更新进度');
@@ -109,14 +127,32 @@
     el.onclick=()=>{stats.audio=!stats.audio;save();arm();mixer?.mute(!stats.audio);tone(452,670,.15);syncAudio()}
   })}
   syncAudio();
-  if(!document.fullscreenEnabled)$('full').hidden=true;
-  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').hidden=true}};
+  if(!document.fullscreenEnabled&&!inMac)$('full').hidden=true;
+  $('full').onclick=async()=>{
+    if(inMac){desktopEvent('fullscreen');return}
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').hidden=true}
+  };
   document.addEventListener('fullscreenchange',()=>{
     const el=$('full');el.innerHTML=icon(document.fullscreenElement?'exit':'full');
     el.title=document.fullscreenElement?'退出全屏':'全屏';el.setAttribute('aria-label',el.title)
   });
   const art=HarborArt.init($('field')), panel=$('panel');
-  let demo=null,game=null,rate=1,modal='',acc=0,banner=0,cue=0,lastSim=0,prevKey='',hold=0;
+  let demo=null,game=null,rate=1,fastAllowed=false,modal='',acc=0,banner=0,cue=0,lastSim=0,prevKey='',hold=0;
+  function canFast(area,hunt,event,floor){
+    if(floor)return Voyage.B.stars(stats,Math.floor(area/5),floor)>0;
+    if(event==='king')return (stats.watch?.kings?.[Math.floor(area/5)]||0)>0;
+    if(event==='depth')return (stats.watch?.peak||0)>=15;
+    if(hunt)return (stats.hunts?.[area]||0)>0;
+    return (stats.stars?.[area]||0)>0
+  }
+  function syncSpeed(){
+    const b=$('speed');
+    txt('speed',rate+'×');
+    b.setAttribute('aria-disabled',String(!fastAllowed));
+    b.style.opacity=fastAllowed?'':'.48';
+    const tip=fastAllowed?'切换速度（1× / 2×）':'首次通关本关后解锁 2× 倍速';
+    b.title=tip;b.setAttribute('aria-label',tip)
+  }
   const format=s=>String(s).padStart(2,'0');
   const duration=s=>format(Math.floor(s/60))+':'+format(Math.floor(s)%60);
   const txt=(id,t)=>{let el=$(id);if(el.textContent!==String(t))el.textContent=t};
@@ -303,7 +339,7 @@
   }
   function home(){
     desktopEvent('idle');
-    close();leaveCamp();game=null;$('scene').hidden=true;$('home').hidden=false;document.body.classList.remove('ingame');
+    close();leaveCamp();game=null;FogportVisual.reset();$('scene').hidden=true;$('home').hidden=false;document.body.classList.remove('ingame');
     $('high').hidden=!stats.best&&state.ok;
     $('high').innerHTML=icon('trophy')+'最高击退 '+stats.best+'　·　成功撤离 '+stats.won+' 次';
     if(state.recovered){$('high').hidden=false;$('high').textContent='已从上次备份恢复进度'}
@@ -315,9 +351,9 @@
     if(event&&!Voyage.W.permitted(stats,area,event))return;
     if(!Voyage.allowed(stats,area,hunt,tier)||trial&&(!stats.stars[area]||tier||hunt||event))return;
     leaveCamp();desktopEvent('playing');
-    close();arm();art.reset();pickLevel=-1;prevKey='';banner=0;cue=0;
+    close();arm();art.reset();FogportVisual.reset();pickLevel=-1;prevKey='';banner=0;cue=0;
     $('home').hidden=true;$('scene').hidden=false;document.body.classList.add('ingame');
-    rate=1;txt('speed','1×');game=new Game(Date.now(),true,area,stats,{hunt,tier,event,trial,floor});
+    fastAllowed=canFast(area,hunt,event,floor);rate=1;syncSpeed();game=new Game(Date.now(),true,area,stats,{hunt,tier,event,trial,floor});
     $('stage').dataset.zone=game.mission.scene;
     $('stage').style.setProperty('--sector',game.chapter?Voyage.X.charts[game.chapter].color+'12':'transparent');
     const lead=game.leader;
@@ -334,7 +370,7 @@
     $('battleParty').innerHTML=stats.team.map(i=>camp.people(i)).join('')+'<small>'+Voyage.mods[game.mod].name+'</small>';
     $('notice').hidden=true;$('cue').hidden=true;
     stageList();
-    consume();syncGear();hud();art.draw(game,0);
+    consume();syncGear();hud();art.draw(game,0);FogportVisual.frame(game,0,0,art.frozen);
   }
   function stageList(){
     const mode=game.floor?'深渊 · '+Voyage.B.floors[game.floor]:game.trial?'回潮试炼':game.event==='king'?'世界首领':game.hunt?'首领挑战':game.night?Voyage.tiers[game.tier].name+'夜战':Voyage.tiers[game.tier].name+'防守';
@@ -356,7 +392,7 @@
     board.outerHTML=fightReport(game,icon,sort);
     panel.querySelector('[data-chart="'+sort+'"]').focus({preventScroll:true})
   });
-  function toCamp(tab=0,zone=game?.area,floor){desktopEvent('idle');game=null;camp.open(tab,zone,floor)}
+  function toCamp(tab=0,zone=game?.area,floor){desktopEvent('idle');game=null;FogportVisual.reset();camp.open(tab,zone,floor)}
   function tokens(){
     return [...Array.from(game.links,k=>[Voyage.fusions[k],'✧']),...Array.from(game.evos,k=>[Voyage.evolutions[k],'★']),...Object.entries(game.skills).filter(([,v])=>v>0).map(([k,v])=>[SKILLS[k],v])]
   }
@@ -631,7 +667,7 @@
   function hint(msg,time=2.4){txt('cue',msg);cue=game.clock+time}
   function consume(){
     for(const e of game.events){
-      art.event(e,game);battleSound(e,game);
+      art.event(e,game);FogportVisual.event(e,game);battleSound(e,game);
       switch(e.type){
         case 'resonance':announce('✦ 超级融合 · '+e.a.name,1.85);break;
         case 'ascension':announce('三次进化 · '+e.a.title,1.9);chime([440,660,880,1320]);break;
@@ -683,7 +719,7 @@
     game.events.length=0
   }
   function tick(dt){
-    consume();art.draw(game,dt,dt/rate);hud();
+    consume();art.draw(game,dt,dt/rate);FogportVisual.frame(game,dt,dt/rate,art.frozen);hud();
     if(game.status==='choosing')choices();else if(game.status!=='playing')end()
   }
   function syncCaptain(){
@@ -732,7 +768,11 @@
   $('novaHome').onclick=()=>novaPreview();
   $('videoOptions').onclick=()=>{overlay('graphics',head('画质与反馈','<button id="exitVideo" class="icon-btn" aria-label="关闭">'+icon('close')+'</button>')+'<div id="gfxBody"></div>');$('exitVideo').onclick=close;graphicSettings($('gfxBody'),fit)};
   $('riftDemo').onclick=()=>tidePreview(4);
-  $('speed').onclick=()=>{rate=rate===1?2:1;txt('speed',rate+'×');tone(340,600,.09)};
+  $('speed').onclick=()=>{
+    if(!game||modal)return;
+    if(!fastAllowed){tone(210,170,.09);hint('首次通关本关后解锁 2× 倍速',1.8);return}
+    rate=rate===1?2:1;syncSpeed();tone(340,600,.09)
+  };
   $('pause').onclick=pause;$('horn').onclick=shelter;
   $('field').addEventListener('pointerdown',e=>{
     if(!game||modal||e.button!==0)return;
@@ -763,7 +803,7 @@
     weather.width=Math.min(2048,window.innerWidth);weather.height=window.innerHeight;
     const w=[640,window.innerHeight>900?1200:960,1440][AuroraArt.opts.level];
     if($('field').width!==w){$('field').width=w;$('field').height=Math.round(w*854/480)}
-    if(game)art.draw(game,0)
+    if(game){art.draw(game,0);FogportVisual.frame(game,0,0,art.frozen)}
   }
   window.addEventListener('resize',fit);fit();
   const rain=Array.from({length:174},()=>[Math.random(),Math.random(),Math.random()*.82+.3]);

@@ -290,7 +290,12 @@ function scout(c,id,t,aim,punch,lift,side){
    if(edge){c.lineWidth=size;c.strokeStyle=edge;c.stroke()}
  }
  function pen(x,y,u,v,col,w=1.3){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
- spot(c,0,20,21,4,'#020b17b8');
+ spot(c,2,21,25,5,'#020b174d');spot(c,0,20,18,3.4,'#020b17c9');
+ // 背包与肩部装备先于身体绘制，形成稳定的外侧剪影。
+ if(id===0||id===1||id===3||id===5){
+  c.save();c.translate(0,b*.4);box(-11,-8,22,19,4,'#1b2c3d',ink,1.4);
+  box(-8,-5,16,10,2,'#31485a');pen(-6,1,6,1,pale,1.2);box(-3,-11,6,5,1.5,'#0d1b2a',pale,.8);c.restore()
+ }
  for(const i of [-1,1]){
   box(i*7-5,7,10,12,3,'#334257');box(i*8-6,15,12,6,2.6,'#152234');pen(i*8-3,17,i*8+3,17,'#667987',1.3)
  }
@@ -344,10 +349,14 @@ function scout(c,id,t,aim,punch,lift,side){
   for(let i=-10;i<=10;i+=5)pen(i,-14,i,-10,'#864424',1.2);
   box(-16,-10,32,5.3,2.2,pale)
  }else{
-   shape(c,[-13,-6,-9,-17,-5,-14,0,-19,3,-15,10,-16,14,-8,6,-5,-3,-8,-7,-4],hair);
-   pen(-9,-9,-5,-13,pale,1.6);
+  shape(c,[-13,-6,-9,-17,-5,-14,0,-19,3,-15,10,-16,14,-8,6,-5,-3,-8,-7,-4],hair);
+  pen(-9,-9,-5,-13,pale,1.6);
    if(id===3)for(const side of [-1,1])box(side*14-2,-4,5,10,2,'#34435a',pale,1.3)
  }
+ // 冷色海雾与暖色灯塔各占一侧轮廓，缩小画面也能分清全部 6 名队员与背景。
+ c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.38;
+ pen(-12,11,-13,-2,'#ffc783',1.1);pen(12,10,12,-3,'#87eaff',1.1);
+ pen(-10,-10,-7,-15,'#ffdca0',.85);pen(9,-11,11,-8,'#b7f4ff',.85);c.restore();
  c.restore()
 }
 // 从防线向路口出击。机体、地面弹着、尾焰分别有自己的投影和衰减。

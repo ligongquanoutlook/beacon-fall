@@ -3,7 +3,7 @@ const HarborArt=(()=>{
   'use strict';
   const {W,H,GATE,ENEMY,makeRandom}=Harbor, PI=Math.PI;
   const ink='#06131b',hot='#ff602e',cyan='#6bfaf4',flame='#ffca6c';
-  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
   let c,ward;
   const sketch=ctx=>watchArt(ctx,{rect,poly,line,oval,ring,glow,shard,crown,sigil});
   const pactBrush=ctx=>pactArt(ctx,{poly,oval,line,ring,glow,shard,crown,sigil});
@@ -79,12 +79,16 @@ const HarborArt=(()=>{
   const insignia=[['#aa352f','#ff9166','#52233c'],['#926129','#ffcf60','#403445'],['#137862','#7df3b0','#142e35'],['#b63911','#ff9e48','#592435'],['#653980','#dc98ff','#251642']];
   function zombie(z,clock){
     const brute=z.kind==='t', boss=z.kind==='b', runner=z.kind==='r';
+    const heavy=brute||boss||z.kind==='k',skitter=z.kind==='n',lurker=z.kind==='c',spitter=z.kind==='u',splitter=z.kind==='s',healer=z.kind==='m';
     const mutation=boss?['','m','v','c','u'][Voyage.route[z.area||0].style]:z.kind;
     const role=z.banner;
     const [mid,hi,lo]=insignia[role]||suits[mutation]|| (brute?['#b26c26','#ffb343','#4b3131']:boss?['#244065','#5991a5','#101e34']:runner?['#a33533','#ed6744','#481d29']:coats[z.variant]);
     const skin=z.cold>0?'#88eaff':runner?'#a8b994':boss?'#86adab':'#94b6a9', shade=z.cold>0?'#359dbb':'#466d6c';
     const step=Math.sin(z.walking*(runner?1.18:1)), walk=z.stun>0?0:step;
     const contact=z.y>=GATE, hit=contact&&z.stun<=0?Math.max(0,(z.attack-ENEMY[z.kind].interval+.38)/.38):0;
+    // 攻击分成“后坐预备 → 快速命中 → 收招”，只改变姿态，不改变攻击时刻。
+    const windup=contact&&z.stun<=0?clamp((z.attack-ENEMY[z.kind].interval+.72)/.72):0;
+    const recover=contact?clamp(1-windup*2.1):0;
     const size=z.size*(.88+.12*z.y/GATE);
     c.save();c.translate(z.x,z.y);c.scale(size,size);
     c.globalAlpha*=clamp(z.since*5,.1,1);
@@ -92,7 +96,41 @@ const HarborArt=(()=>{
     if(mutation==='v'&&contact){glow(0,-25,45,'#ff5918bb');ring(0,-22,26+6*Math.sin(clock*17),flame,2)}
     if(suits[mutation]&&mutation!=='n')oval(0,-1,18,6,'#02131b55',hi,1.1);
     if(boss&&z.area)glow(0,-33,42,hi+'50');
+    if(contact&&windup>.58){
+      c.save();c.translate(0,-1);c.scale(1,.38);c.globalAlpha*=.16+.24*windup;
+      c.setLineDash(boss?[7,5]:[3,5]);ring(0,0,boss?34:heavy?26:22,hit>0?'#fff0b0':'#ff8a55',boss?2.2:heavy?1.8:1.4);c.setLineDash([]);c.restore()
+    }
     oval(0,-1,19,5.5,'#02091687');oval(0,-1,11,3,'#031019aa');
+    // 先画背部与肩部装备建立剪影，再画躯干；小尺寸下也能按轮廓识别敌种。
+    if(heavy){
+      for(const d of [-1,1]){
+        poly([d*8,-38,d*20,-35,d*24,-25,d*18,-18,d*9,-24],lo,ink,2);
+        line([d*12,-33,d*20,-29,d*18,-23],hi,1.8)
+      }
+      poly([-12,-39,0,-44,12,-39,9,-31,0,-34,-9,-31],mid,ink,1.6)
+    }
+    if(runner){
+      for(let i=0;i<3;i++)poly([-5+i*5,-37,-2+i*5,-49-i*2,2+i*5,-38],lo,ink,1.2);
+      poly([-9,-24,-18,-13,-12,-8,-4,-18],lo,ink,1.4)
+    }
+    if(skitter){
+      poly([-8,-27,-15,-36,-9,-39,-2,-30],lo,ink,1.3);poly([7,-28,15,-37,9,-40,2,-30],mid,ink,1.3)
+    }
+    if(lurker){
+      poly([-10,-37,-16,-48,-5,-44,0,-51,6,-43,16,-47,11,-35],lo,ink,1.7)
+    }
+    if(spitter){
+      for(const d of [-1,1]){oval(d*11,-29,8,12,mid,ink,1.8);oval(d*12,-31,4,6,hi)}
+    }
+    if(splitter){
+      for(const d of [-1,1]){oval(d*10,-28,7,9,lo,ink,1.6);oval(d*11,-30,3,4,hi)}
+    }
+    if(healer){
+      line([15,-8,19,-53],ink,4);line([15,-8,19,-53],hi,1.6);oval(19,-55,5,7,mid,ink,1.5);glow(19,-55,13,'#8dffca9c')
+    }
+    if(z.elite&&!boss){
+      line([-8,-42,-10,-55],ink,2.4);poly([-10,-55,-16,-61,-8,-60,-3,-65,0,-57],hi,ink,1.2)
+    }
     c.lineJoin='round';c.lineCap='round';
     const recoil=Math.max(0,z.flash||0)*10,push=Math.sin(recoil*PI*.78);
     const flank=z.variant===1?-1:1;
@@ -116,9 +154,10 @@ const HarborArt=(()=>{
       }
       if(z.shell)oval(0,-24,24,34,'#ff406421','#ff6985aa',1);
     }
-    c.translate(Math.cos(z.phase+z.walking*.5)*1.3,Math.abs(walk)*1.75+hit*5);
-    c.rotate((contact?0:walk*(runner?.125:.07))+(runner?.075:-.035)+flank*.08*push);
+    c.translate(Math.cos(z.phase+z.walking*.5)*1.3,Math.abs(walk)*1.75+hit*5-windup*1.8+recover*.7+(skitter?3:0));
+    c.rotate((contact?0:walk*(runner?.125:.07))+(runner?.075:-.035)+flank*.08*push+windup*.045-recover*.028+(skitter?.08:0));
     if(brute||boss)c.scale(1.14,1);
+    if(skitter)c.scale(1.06,.92);
     if(role===0){
       const beat=3*Math.sin(7*clock);
       line([-14,-18,-20,-63],ink,4);line([-14,-18,-20,-63],'#ffc678',1.6);
@@ -140,11 +179,12 @@ const HarborArt=(()=>{
     for(const d of [-1,1]){
       c.save();c.translate(10*d,-35);c.scale(d,1);
       const swing=contact?Math.sin(clock*7+z.phase)*.25:walk*d;
-      c.rotate(.15+(runner?.89:.52)*swing-hit*.35-(runner?.3:0)-push*.44);
+      c.rotate(.15+(runner?.89:.52)*swing-hit*.48-(runner?.3:0)-push*.44+windup*(brute?.48:.36)-recover*.16);
       poly([-3,-3,4,-5,8,0,8,11,4,14,-1,12],mid);
       line([0,-3,4,-2,6,2],hi,1.9);
       if(brute||boss)line([.5,6,7,5],brute?'#ffec9f':'#d8a74d',2.2);
       poly([1,10,7,10,7,15,3,20,4,24,2,24,0,21,-2,23,-3,20,-1,16],skin,ink,1.5);
+      if(runner){poly([1,18,5,18,8,27,4,31,1,27,-1,22],skin,ink,1.3);line([4,23,7,28],shade,1.4)}
       line([4,12,3,15,1,17],shade,2);c.restore();
     }
     poly([-14,-36,-9,-41,7,-41,14,-36,10,-25,11,-14,6,-17,4,-13,-2,-16,-8,-14,-7,-19,-12,-18,-10,-28],mid);
@@ -194,7 +234,7 @@ const HarborArt=(()=>{
     if(role===4){oval(0,-21,7,9,mid,ink);oval(0,-22,3,5,hi)}
     // 头部稍向前探，保留黑眼窝、颧骨和齿缝。
     c.save();c.translate(runner?1:-1,-40+(runner?3:0)+Math.sin(z.phase+clock*3));
-    c.rotate((runner?.18:-.09)+Math.sin(z.phase+z.walking*.5)*.13);
+    c.rotate((runner?.18:-.09)+Math.sin(z.phase+z.walking*.5)*.13+windup*.07-recover*.04);
     poly([-11,-5,-8,-11,1,-13,9,-9,11,-4,10,5,7,7,6,12,-5,12,-8,8,-10,7],skin,ink,2);
     poly([-10,-5,-7,-7,-6,2,2,5,9,1,10,6,6,7,5,11,-4,11,-8,6],shade,null);
     line([-9,-3,-7,-8,-2,-10],z.cold?'#bcffff':'#d6dfb3',1.6);
@@ -345,7 +385,7 @@ const HarborArt=(()=>{
     const morph=mutationArt(ctx,{line,poly,oval,ring,glow,shard,crown,sigil});
     const surge=surgeArt(ctx,{line,poly,oval,ring,glow,shard,crown,sigil,zombie});
     const glyph=astralArt(ctx);
-    let fx=[],fallen=[],marks=[],flash=0,jolt=0,aim=0,t=0;
+    let fx=[],fallen=[],marks=[],flash=0,jolt=0,aim=0,t=0,freeze=0;
     const random=makeRandom(20321);
     const drops=Array.from({length:105},()=>[random()*W,random()*H,.4+random()*.7]);
     const style={bond:'#ffdc75',towerSun:'#ffba6b',hero:'#fff496',...Object.fromEntries(Object.entries(Voyage.fusions).map(([id,f])=>[id,f.color])),meteor:'#ffa35a',fire:'#ffd183',rift:'#da99ff',collapse:'#f3c1ff',solar:'#ffb076',main:'#ffe3a7',drone:'#ffaf58',arc:'#91edff',frost:'#8fefff',horn:'#eac3ff',splash:'#ff8c4b',storm:'#67ddff',shard:cyan,pop:'#ffaf61',post:cyan,fuse:'#ffac39'};
@@ -390,7 +430,69 @@ const HarborArt=(()=>{
         case 'dent':{const q=Harbor.F.point(z);burst(q.x,q.y,6,Harbor.F.types[e.k].color,105);break}
         case 'shatter':case 'disrupt':{
           const q=e.type==='shatter'?Harbor.F.point(z):p;
-          add('breakMark',q.x,q.y,.53,{k:e.k});burst(q.x,q.y,19,'#96ffda',200);break
+          add('breakMark',q.x,q.y,.53,{k:e.k});burst(q.x,q.y,19,'#96ffda',200);
+          if(e.type==='shatter'){
+            freeze=Math.max(freeze,.048);jolt=Math.max(jolt,6);
+            add('num',q.x,q.y-22,.85,{label:'破阵 +55%',size:20,color:'#8effdc'})
+          }else add('num',q.x,q.y-18,.68,{label:'断链',size:16,color:'#96ffda'});
+          break
+        }
+        case 'unseal':{
+          if(p){
+            freeze=Math.max(freeze,.048);jolt=Math.max(jolt,6);
+            add('halo',p.x,p.y,.5,{r:92,color:'#94ffea'});
+            add('num',p.x,p.y-26,.88,{label:'破甲 +55%',size:21,color:'#94ffea'});
+            burst(p.x,p.y,22,'#94ffea',210)
+          }
+          break
+        }
+        case 'interrupt':{
+          freeze=Math.max(freeze,.042);jolt=Math.max(jolt,5);
+          if(g.boss){
+            const bp=xy(g.boss);
+            add('halo',bp.x,bp.y,.45,{r:86,color:'#ffe484'});
+            add('num',bp.x,bp.y-30,.82,{label:'打断!',size:22,color:'#ffe484'});
+            burst(bp.x,bp.y,18,'#ffe484',195)
+          }
+          break
+        }
+        case 'tacticalBomb':{
+          const r=e.r||115;
+          freeze=Math.max(freeze,.045);jolt=Math.max(jolt,7);
+          add('halo',e.x,e.y,.52,{r,color:'#7affea'});
+          add('burst',e.x,e.y,.38,{r,rank:5});
+          burst(e.x,e.y,24,'#8effea',220);
+          add('num',e.x,e.y-24,.88,{label:e.detonated?'引爆 ×'+e.detonated:'聚能轰炸',size:19,color:'#9effec'});
+          break
+        }
+        case 'tacticalRepair':{
+          burst(240,664,22,'#7effc4',185);
+          add('num',240,636,.85,{label:'抢修 +'+e.heal+(e.shield?' / 盾 +'+e.shield:''),size:18,color:'#7effc4'});
+          break
+        }
+        case 'tacticalOverload':{
+          jolt=Math.max(jolt,4);add('ascend',240,660,.85,{color:'#ffbc62',high:true});
+          add('num',240,628,.85,{label:'火力超载',size:19,color:'#ffd580'});
+          break
+        }
+        case 'earlyWave':{
+          add('num',240,148,.9,{label:'提前迎战  能量 +'+e.energy,size:18,color:'#8effe3'});
+          burst(240,126,14,'#7effe2',150);break
+        }
+        case 'shieldArc':{
+          if(p){
+            add('ray',240,656,.24,{tx:p.x,ty:p.y,rank:4,color:'#7ef7ff'});
+            add('num',p.x,p.y-18,.62,{label:'护盾反震',size:14,color:'#8efaff'})
+          }
+          break
+        }
+        case 'execute':{
+          if(p){burst(p.x,p.y,12,'#ff6b57',175);add('num',p.x,p.y-22,.72,{label:'斩杀',size:17,color:'#ff836b'})}
+          break
+        }
+        case 'collide':{
+          if(p){burst(p.x,p.y,6,'#ffdc82',115);add('num',p.x,p.y-14,.52,{label:'撞击',size:13,color:'#ffe499'})}
+          break
         }
         case 'edict':add('edictMark',p.x,p.y,.8,{k:e.k});jolt=4;break;
         case 'emblem':{
@@ -450,7 +552,13 @@ const HarborArt=(()=>{
         }
         case 'meteor':jolt=g.skills.meteor>=3?3:1.5;break;
         case 'rift':case 'collapse':case 'crack':{
-          if(e.type==='crack')burst(p.x,p.y,13,'#ff778b',190);
+          if(e.type==='crack'){
+            burst(p.x,p.y,e.shatter?18:13,e.shatter?'#ffcf74':'#ff778b',e.shatter?210:190);
+            if(e.shatter){
+              freeze=Math.max(freeze,.038);jolt=Math.max(jolt,4);
+              add('num',p.x,p.y-20,.78,{label:'破甲 +35%',size:18,color:'#ffcf74'})
+            }
+          }
           if(e.type==='collapse')add('halo',p.x,p.y,.38,{r:e.r||95,color:'#ffce71'});break
         }
         case 'flare':{
@@ -521,13 +629,14 @@ const HarborArt=(()=>{
         case 'anger':jolt=5;break;
       }
     }
-    function drawEffects(ground=false){
+    function drawEffects(ground=false,dim=1){
       for(const e of fx){
         if(e.age<0||e.type==='airHit'||e.type==='airNumber'||e.type==='dart'||e.type==='treasure')continue;
         const floor=e.type==='ice'||(e.type==='seal'||e.type==='darkHit')&&(e.k==='frost'||e.k==='meteor');
         if(floor!==ground)continue;
         const p=e.age/e.life,{x,y,color}=e;
-        c.save();c.globalAlpha=1-p;
+        const keep=e.type==='num'||e.type==='breakMark'||e.type==='edictMark'||e.type==='sigilRise';
+        c.save();c.globalAlpha=(1-p)*(keep?1:dim);
         switch(e.type){
           case 'sigilRise':{
             const r=12+e.rank*3+p*29;
@@ -594,14 +703,100 @@ const HarborArt=(()=>{
         glow(x,y,19,'#9fff51');oval(x,y,6,6,'#eaff82','#608c30',2)
       }
     }
+    function stageOptics(g,t){
+      const sector=Voyage.X.charts[g.chapter||0].color;
+      c.save();
+      // 地面纵深：上方冷、下方暖，中央保留目标对比度。
+      const depth=c.createLinearGradient(0,110,0,690);
+      depth.addColorStop(0,'#06131b05');depth.addColorStop(.46,'#07131b16');depth.addColorStop(1,'#02091278');
+      c.fillStyle=depth;c.fillRect(0,100,W,590);
+      // 远景港口轮廓与缓慢视差，让战场不再是贴在前景上的竖屏。
+      c.save();c.globalAlpha=.16;c.fillStyle='#0a222d';
+      const drift=Math.sin(t*.055)*5;
+      c.fillRect(18+drift,224,54,58);c.fillRect(78-drift,205,10,77);c.fillRect(86-drift,210,58,72);
+      c.fillRect(334+drift,196,12,86);c.fillRect(346+drift,210,72,72);c.fillRect(428-drift,218,34,64);
+      c.strokeStyle='#173844';c.lineWidth=3;c.beginPath();c.moveTo(83-drift,208);c.lineTo(112-drift,182);c.lineTo(139-drift,208);c.moveTo(339+drift,199);c.lineTo(370+drift,171);c.lineTo(400+drift,199);c.stroke();
+      c.globalAlpha=.08;c.strokeStyle='#9ac6ca';c.lineWidth=1;c.beginPath();c.moveTo(0,282);c.lineTo(W,278);c.stroke();
+      // 港口警示旗随海风摆动，为静态远景提供小幅生命感。
+      c.globalAlpha=.32;c.strokeStyle='#7b9698';c.lineWidth=1.2;
+      for(const [fx,fy] of [[54,286],[426,274]]){
+        c.beginPath();c.moveTo(fx,fy);c.lineTo(fx,fy-34);c.stroke();
+        const flap=Math.sin(t*2.1+fx)*3;
+        c.fillStyle=fx<100?'#c65b36':'#d1a24e';c.beginPath();c.moveTo(fx,fy-33);c.quadraticCurveTo(fx+13,fy-38+flap,fx+25,fy-30);c.quadraticCurveTo(fx+12,fy-25,fx,fy-27);c.closePath();c.fill()
+      }
+      c.restore();
+      // 技能只照亮附近地面与低矮轮廓，不让整个屏幕一起变亮。
+      c.save();c.globalCompositeOperation='screen';let lights=0;
+      for(const e of fx){
+        if(lights>=7||e.age<0||!(e.life>0))continue;
+        if(!['ice','burst','seal','darkHit','echo','halo'].includes(e.type))continue;
+        const p=clamp(e.age/e.life),fallback=({ice:'#79eaff',burst:'#ff984d',seal:'#c58aff',darkHit:'#9bbcff',echo:'#ff9edb',halo:'#ffe0a0'})[e.type]||'#9bbcff';
+        const raw=typeof e.color==='string'?e.color:'';
+        const col=/^#[0-9a-f]{6}$/i.test(raw)?raw:/^#[0-9a-f]{8}$/i.test(raw)?raw.slice(0,7):fallback;
+        const r=Math.max(2,(e.r||54)*(.55+.45*Math.sin(Math.PI*p))),a=clamp(1-p)*.055;
+        const grad=c.createRadialGradient(e.x,e.y,1,e.x,e.y,r);
+        grad.addColorStop(0,col+Math.round(a*255).toString(16).padStart(2,'0'));grad.addColorStop(.55,col+'12');grad.addColorStop(1,col+'00');
+        c.fillStyle=grad;c.beginPath();c.ellipse(e.x,e.y,r,r*.38,0,0,PI*2);c.fill();lights++
+      }
+      c.restore();
+      // 透视木板缝与横向钉线，向码头深处收束。
+      c.save();c.globalAlpha=.16;c.strokeStyle='#9db9bd';c.lineWidth=.7;
+      for(let i=-5;i<=5;i++){
+        c.beginPath();c.moveTo(240+i*13,248);c.lineTo(240+i*92,690);c.stroke()
+      }
+      for(let y=282;y<686;y+=18+(y-282)*.052){
+        const a=.35+(y-282)/430;
+        c.globalAlpha=.05+a*.11;c.beginPath();c.moveTo(28,y);c.lineTo(452,y);c.stroke();
+        for(let x=48;x<452;x+=54){c.fillStyle='#c4d6d2';c.fillRect(x,y+2,1.2,1.2)}
+      }
+      c.restore();
+      // 两层海雾以不同速度穿过街道，形成前、中、远景的呼吸感。
+      for(let i=0;i<2;i++){
+        const y=250+i*155+Math.sin(t*.16+i)*10,x=Math.sin(t*.045+i*2)*70;
+        const fog=c.createLinearGradient(0,y,0,y+92);fog.addColorStop(0,'rgba(133,190,198,0)');fog.addColorStop(.52,'rgba(133,190,198,'+(i?.026:.018)+')');fog.addColorStop(1,'rgba(133,190,198,0)');
+        c.fillStyle=fog;c.fillRect(x-70,y,W+140,92)
+      }
+      // 积水反射：固定位置与缓慢流光，不读取随机数。
+      for(let i=0;i<9;i++){
+        const x=56+(i*113)%368,y=330+(i*79)%307,rx=20+(i*17)%35,ry=4+(i%3)*2;
+        c.save();c.translate(x,y);c.scale(1,ry/rx);
+        const p=c.createRadialGradient(0,0,0,0,0,rx);
+        p.addColorStop(0,'#a8e7eb20');p.addColorStop(.58,sector+'12');p.addColorStop(1,'#07131b00');
+        c.fillStyle=p;c.beginPath();c.arc(0,0,rx,0,PI*2);c.fill();c.restore();
+        c.save();c.globalAlpha=.12+.05*Math.sin(t*.9+i);c.strokeStyle=i%3?sector:'#ffd39a';c.lineWidth=.8;
+        c.beginPath();c.ellipse(x,y,rx*.72,ry*.62,0,.2,PI*1.45);c.stroke();c.restore()
+      }
+      // 灯塔扫光只落在路面，保持角色与 UI 的明暗独立。
+      const sweep=Math.sin(t*.24)*118;
+      const beam=c.createLinearGradient(240+sweep-120,0,240+sweep+120,0);
+      beam.addColorStop(0,'#ffd59a00');beam.addColorStop(.48,'#ffd59a0b');beam.addColorStop(.56,'#fff0c71c');beam.addColorStop(1,'#ffd59a00');
+      c.save();c.globalCompositeOperation='screen';c.fillStyle=beam;c.beginPath();
+      c.moveTo(240+sweep-18,206);c.lineTo(240+sweep+18,206);c.lineTo(240+sweep+150,686);c.lineTo(240+sweep-150,686);c.closePath();c.fill();c.restore();
+      // 活动引力井与 elemental 场在地面上的反光，先于角色绘制。
+      c.save();c.globalCompositeOperation='screen';
+      for(const f of g.fields||[]){
+        const col=f.kind==='rift'?'#b987ff':f.kind==='frost'?'#78eaff':f.kind==='arc'?'#79bfff':'#ff9b4a';
+        const a=.035+.018*Math.sin(t*4+f.x);
+        const grad=c.createRadialGradient(f.x,f.y,2,f.x,f.y,f.r*.9);
+        grad.addColorStop(0,col+'38');grad.addColorStop(.55,col+'16');grad.addColorStop(1,col+'00');
+        c.globalAlpha=a*5;c.fillStyle=grad;c.beginPath();c.ellipse(f.x,f.y,f.r,f.r*.4,0,0,PI*2);c.fill()
+      }
+      c.restore();c.restore()
+    }
     function draw(g,dt,real=dt){
       c=ctx;ward=paint;c.save();c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
       c.clearRect(0,0,W,H);c.lineJoin='round';c.lineCap='round';
-      t+=dt;flash=Math.max(0,flash-dt);jolt=Math.max(0,jolt-dt*29);
+      const hitFreeze=freeze>0,vdt=hitFreeze?0:dt,vreal=hitFreeze?0:real;
+      if(hitFreeze)freeze=Math.max(0,freeze-(real||dt||.016));
+      t+=vdt;flash=Math.max(0,flash-dt);jolt=Math.max(0,jolt-dt*29);
+      const crowdVfx=(g.nova?.running?.length||0)*2+(g.surge?.fields?.length||0)*1.5+(g.fields?.length||0)*.8+(g.morph?.active?.length||0)+fx.length/32;
+      const vfxDim=crowdVfx<=2.5?1:clamp(1-(crowdVfx-2.5)*.075,.58,1);
+      const groundDim=Math.max(.74,vfxDim);
       if(jolt&&AuroraArt.opts.shake)c.translate((random()-.5)*jolt,(random()-.5)*jolt);
       paint.region(g,t);
       if(g.weather)seaWeather(c,g,t);else StarArt.weather(c,g,t);
-      marks=marks.filter(m=>(m.age+=dt)<m.life);
+      stageOptics(g,t);
+      marks=marks.filter(m=>(m.age+=vdt)<m.life);
       for(const m of marks)Breakwater.mark(c,m);
       if(g.up.strip){
         rect(42,525-g.perks.length,396,140+g.perks.length,'#4df9de13');
@@ -620,10 +815,11 @@ const HarborArt=(()=>{
       // 短促的开火、着弹与掉落按显示时间播放，首帧必画。飞行位置仍由战斗时钟决定。
       fx=fx.filter(e=>{
         if(e.fresh){e.fresh=false;return true}
-        e.age+=e.type==='dart'||e.type==='treasure'?real:dt;
+        e.age+=e.type==='dart'||e.type==='treasure'?vreal:vdt;
         return e.age<e.life
       });
-      elements.ground(g,dt);
+      c.save();c.globalAlpha*=groundDim;
+      elements.ground(g,vdt);
       // 重合的引力井只合并画面。伤害、持续时间和位移仍按各自的战斗实体计算。
       const wells=[];
       for(const f of g.fields)if(f.kind==='rift'){
@@ -635,8 +831,10 @@ const HarborArt=(()=>{
         for(const {f,relic} of wells)NightSky.vortex(c,f,t,f.polar===1?6:f.polar?3:g.skills.rift,top,relic?4:g.awake.rift.n)
       };
       wellsArt(false);
-      tides.ground(g,t);morph.ground(g);drawEffects(true);surge.paint(g,true);
-      fallen=fallen.filter(a=>(a.age+=dt)<a.life);
+      tides.ground(g,t);morph.ground(g);drawEffects(true,groundDim);surge.paint(g,true);
+      if(battle&&typeof FogportVisual!=='undefined'&&FogportVisual.enabled)FogportVisual.ground(c,g,groundDim,vdt);
+      c.restore();
+      fallen=fallen.filter(a=>(a.age+=vdt)<a.life);
       for(const a of fallen)surge.fall(a,t);
       const enemies=g.foes.filter(z=>!battle||z.y>=Harbor.ENTRY-8).sort((a,b)=>a.y-b.y);
       front.ground(g,t);
@@ -694,36 +892,83 @@ const HarborArt=(()=>{
         line([a,b,a-2*v,b+14*v],'#c4ebff',.85*v)
       }
       c.restore();
-      projectiles(g);drawEffects();morph.draw(g);surge.paint(g);StarArt.paint(c,g);AuroraArt.paint(c,g,fx,t);tideWard(c,g);
-      // 最后只铺近核热气和暗核，保留生命条与首领预警。
+      if(g.overload>0){
+        c.save();c.globalAlpha=.42+.24*Math.sin(t*14);
+        rect(0,660,W,5,'#ffba54');glow(240,664,84,'#ff9b3d66');
+        c.restore()
+      }
+      drawEffects(false,vfxDim);
+      c.save();c.globalAlpha*=vfxDim;
+      morph.draw(g);surge.paint(g);StarArt.paint(c,g);AuroraArt.paint(c,g,fx,t);
+      // 仅保留近核热气与暗核，按密度柔化避免遮挡关键威胁。
       wellsArt(true);
+      c.restore();
+      tideWard(c,g);
       // 仅在确实命中时绘制着弹和扣血。压到编队前方，避开遮挡。
       for(const e of fx)if(e.type==='airHit')Breakwater.airImpact(c,e,e.age/e.life);
       rounds(g);
       for(const e of fx)if(e.type==='treasure')Salvage.draw(c,e,e.age/e.life);
+      // 敌方投射物（余烬火球、酸液）始终压在己方大招特效之上，确保玩家能看清并开潮盾/抢修。
+      projectiles(g);
       for(const e of fx)if(e.type==='airNumber'){
         const p=e.age/e.life;
         c.save();c.globalAlpha=Math.min(1,(1-p)*2.1);
         type(e.label,e.x,e.y-47*Math.sqrt(p),p<.25?21:18,e.color,'center',4);c.restore()
       }
-      // 关键预警和受伤目标的血条始终压在新特效上面。
+      // 关键威胁（潜行者轮廓、胀爆者逼近、破甲易伤、手动锁定）与受伤血条始终置顶显示。
       for(const z of enemies){
+        if(z.kind==='c'&&z.hidden&&z.y>=Harbor.LINE){
+          c.save();c.globalAlpha=.56+.18*Math.sin(t*9+z.id);
+          c.setLineDash([4,4]);ring(z.x,z.y-26*z.size,17*z.size,'#72f2ff',1.5);
+          c.setLineDash([]);c.restore()
+        }
+        if(z.kind==='v'&&z.y>=430){
+          const urgent=clamp((z.y-430)/200,0,1);
+          c.save();c.globalAlpha=.45+.45*urgent;
+          ring(z.x,z.y-6,15+5*Math.sin(t*13+z.id),'#ff7236',1.6+urgent);
+          if(z.y>=490)type('!',z.x,z.y-68*z.size,15,'#ff9642');
+          c.restore()
+        }
         if(z.hp<z.max && z.kind!=='b'){
           const y=z.y-61*z.size;
-          rect(z.x-15,y,30,4.5,'#001620de');rect(z.x-14,y+1,28*z.hp/z.max,2.5,z.cold?'#6ffbff':'#ff7251')
+          rect(z.x-15,y,30,4.5,'#001620de');rect(z.x-14,y+1,28*z.hp/z.max,2.5,z.sunder>0?'#ffd166':z.cold?'#6ffbff':'#ff7251')
         }
+        if(z.sunder>0||z.exposed>0){
+          const y=z.y-(z.kind==='b'?78:69)*z.size;
+          const col=z.exposed>0?'#8effea':'#ffd166';
+          type(z.exposed>0?'破甲 +55%':'易伤',z.x,y,z.kind==='b'?14:11,col)
+        }
+      }
+      if(target&&!g.isRehearsal){
+        const u=target.x,v=target.y-28*target.size,r=Math.max(18,target.size*18);
+        c.save();c.globalAlpha=.82;ring(u,v,r,'#ffd776',1.6);
+        line([u-r-5,v,u-r+3,v],'#ffd776',1.8);line([u+r-3,v,u+r+5,v],'#ffd776',1.8);
+        c.restore()
       }
       if(g.threat&&g.boss?.hp>0&&g.bossCD<=4){
         const p=xy(g.boss);type(g.bossCD.toFixed(1),p.x,p.y-71,20,'#ffe093')
       }
       front.overlay(g,t);
+      if(g.tacticalAim){
+        const {x,y,r=115}=g.tacticalAim;
+        c.save();c.globalAlpha=.86;
+        oval(x,y,r,r*.88,'#49f7dd18','#85fff0',2);
+        c.setLineDash([7,6]);ring(x,y,r*.58,'#c2fff7',1.5);c.setLineDash([]);
+        line([x-16,y,x+16,y],'#fff6c8',2);line([x,y-16,x,y+16],'#fff6c8',2);
+        type('点击投放聚能轰炸',x,Math.max(122,y-r-10),13,'#a9fff4');
+        c.restore()
+      }
+      if(hitFreeze){
+        c.save();c.globalAlpha=.14*(freeze/.048);
+        rect(0,0,W,H,'#d8fff8');c.restore()
+      }
       if(flash>0){
         const grad=c.createLinearGradient(0,510,0,758);grad.addColorStop(0,'#ed312000');grad.addColorStop(1,'#ed3120');
         c.globalAlpha=flash;rect(0,510,W,260,grad);c.globalAlpha=1;
       }
       c.restore();
     }
-    return {draw,event,reset(){fx.length=marks.length=fallen.length=0;jolt=flash=aim=t=0;elements.reset()}}
+    return {draw,event,get frozen(){return freeze>0},reset(){fx.length=marks.length=fallen.length=0;jolt=flash=aim=t=freeze=0;elements.reset()}}
   }
   function fort(canvas,g){
     c=canvas.getContext('2d');c.setTransform(canvas.width/480,0,0,canvas.height/188,0,-528*canvas.height/188);

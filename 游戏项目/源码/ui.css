@@ -2586,3 +2586,375 @@ button:focus-visible,input:focus-visible{outline:2px solid #92ffe6;outline-offse
  #panel .airView .mutLabel{flex-wrap:wrap;gap:3px}
 }
 
+/* ===== 视觉总监升级 V2：湿冷港口 / 应急控制台 ===== */
+body.visual-v2{
+ --paper:#f5eedf;--accent:#ff7540;--lime:#79ead4;--ink:#06131b;--fog:#9eb7bf;
+ --brass:#b69259;--brass-hi:#e5c487;--panel:#0a1c27;--panel-hi:#173442;--line:#6e8e9566;--cyan:#83e7e3;
+ --edge:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))
+}
+body.visual-v2 #backdrop{
+ background-color:#041019;background-position:center;background-size:cover;
+ filter:saturate(.82) contrast(1.07)
+}
+@media(min-aspect-ratio:6/5) and (min-width:601px){
+ body.visual-v2 #backdrop:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 3px,#b4e9ef05 3px 4px),radial-gradient(ellipse at center,transparent 42%,#01080e73 100%);
+  opacity:.72
+ }
+}
+body.visual-v2 #system{filter:drop-shadow(0 2px 8px #0008)}
+body.visual-v2 .broadcast{letter-spacing:.18em}
+body.visual-v2 .broadcast:before{content:"";width:7px;height:7px;border-radius:50%;background:#ff7540;box-shadow:0 0 0 4px #ff754020,0 0 14px #ff7540;animation:beaconPulse 2.4s ease-in-out infinite}
+body.visual-v2 .broadcast i{display:none}
+@keyframes beaconPulse{50%{opacity:.48;box-shadow:0 0 0 7px #ff754008,0 0 5px #ff7540}}
+body.visual-v2 .icon-btn,body.visual-v2 .line1 button{
+ background:linear-gradient(145deg,#17323ddd,#071621ed);border:1px solid #9ab2ae59;border-radius:2px;
+ box-shadow:inset 0 1px #e7f5e51a,0 4px 14px #0003;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%)
+}
+body.visual-v2 .icon-btn:hover,body.visual-v2 .line1 button:hover{border-color:var(--brass-hi);background:#193b47}
+body.visual-v2 h1{filter:drop-shadow(-4px 6px 0 #00131bdb) drop-shadow(0 3px 2px #fff3) drop-shadow(0 0 30px #ff6b2417)}
+body.visual-v2 .story{color:#dce7e5;text-shadow:0 2px 10px #000}
+body.visual-v2 .story b{color:#fff1d6}
+body.visual-v2 .story span,body.visual-v2 .story strong{color:#9eb9bd}
+body.visual-v2 .story span:before,body.visual-v2 .story strong:before{content:"";display:inline-block;width:3px;height:3px;margin:0 .8em .25em;background:var(--brass);transform:rotate(45deg)}
+body.visual-v2 .primary{
+ background:linear-gradient(165deg,#ffb064,#ff7540 46%,#e54b24);border-top:1px solid #ffe1a6;
+ box-shadow:inset 0 -4px #a8321b,0 8px 26px #ff5c2226;text-shadow:0 1px #ffd39b
+}
+body.visual-v2 .outline{background:#b69a675e;box-shadow:inset 0 0 0 1px #e7d4a21f,0 8px 24px #0002}
+body.visual-v2 .outline:before{background:linear-gradient(145deg,#102d39f2,#071720f5)}
+body.visual-v2 #home .mainDeck button{
+ background:linear-gradient(165deg,#173541d9,#081a26eb);border:1px solid #91aaa35c;border-radius:2px;
+ clip-path:var(--edge);box-shadow:inset 0 1px #d5f7f013,0 6px 18px #0003;position:relative;overflow:hidden
+}
+body.visual-v2 #home .mainDeck button:after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--brass),transparent);opacity:.7}
+body.visual-v2 #home .mainDeck button:hover{border-color:#d2b679;background:#1b3e4a}
+body.visual-v2 #home .labHome button{background:#0c202be0;border:1px solid #738e8c52;border-radius:2px;color:#c7d9d9}
+body.visual-v2 #home .labHome button:hover{border-color:var(--brass);color:#ffe2ad}
+
+/* 战场光学层与仪表框 */
+#visualLayer{position:absolute;left:0;right:0;top:4%;bottom:auto;width:100%;height:95.2%;z-index:1;pointer-events:none}
+.stage-frame{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.frame-corner{position:absolute;width:18px;height:18px;border-color:#d8bd7c9c;border-style:solid;filter:drop-shadow(0 0 5px #f6c76b24)}
+.frame-corner.tl{left:1.7%;top:1.1%;border-width:1px 0 0 1px}.frame-corner.tr{right:1.7%;top:1.1%;border-width:1px 1px 0 0}
+.frame-corner.bl{left:1.7%;bottom:1.1%;border-width:0 0 1px 1px}.frame-corner.br{right:1.7%;bottom:1.1%;border-width:0 1px 1px 0}
+.frame-rule{position:absolute;top:14%;bottom:15%;width:1px;background:linear-gradient(transparent,#d2b97d38,transparent)}
+.frame-rule.left{left:1.7%}.frame-rule.right{right:1.7%}
+.frame-code{position:absolute;right:4%;top:13.3%;font:600 1.55cqw var(--mono);letter-spacing:.22em;color:#b9d0cb61;writing-mode:vertical-rl}
+body.visual-v2 #stage{box-shadow:0 0 0 1px #c9ae7045,0 0 0 5px #04121b80,0 0 80px #01080ed9}
+body.visual-v2 #stage:after{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ border:1px solid #d9bc7830;box-shadow:inset 0 0 35px #01080e45;
+ background:linear-gradient(90deg,#ff8a3d06,transparent 12%,transparent 88%,#ff8a3a06)
+}
+body.visual-v2 .hud{
+ z-index:4;padding:3.4cqw 4.5cqw 9cqw;
+ background:linear-gradient(180deg,#04121bf5 0%,#071b26e8 53%,#071b2666 82%,transparent);
+ border-bottom:1px solid #d6ba7d24
+}
+body.visual-v2 .hud:before{content:"";position:absolute;left:4.5cqw;right:4.5cqw;bottom:6.5cqw;height:1px;background:linear-gradient(90deg,var(--brass),#b6925926 35%,transparent 70%)}
+body.visual-v2 .line1{gap:2.5cqw}
+body.visual-v2 #wave{padding:.6cqw 1.5cqw .8cqw .6cqw;border-left:2px solid var(--accent);background:linear-gradient(90deg,#ff754012,transparent)}
+body.visual-v2 #nWave{font-variant-numeric:tabular-nums;text-shadow:0 2px 8px #000}
+body.visual-v2 #score{padding:.4cqw 1.4cqw;border-left:1px solid #8fa6a440;border-right:1px solid #8fa6a440}
+body.visual-v2 .supply{font-size:2.55cqw;gap:1.7cqw;color:#a8c1c5}
+body.visual-v2 #level{color:#ffe1a0;letter-spacing:.06em}
+body.visual-v2 .meter{background:#020e17;border:1px solid #77929638;height:1.45cqw;box-shadow:inset 0 1px 3px #0009;overflow:hidden}
+body.visual-v2 .meter span{box-shadow:0 0 10px currentColor}
+body.visual-v2 #xp{background:linear-gradient(90deg,#3cae9e,#8aefda)}
+body.visual-v2 .captain{background:linear-gradient(90deg,#35151be8,#180f18e8);border:1px solid #de6a424d;border-left:2px solid #ff7651;padding:1.5cqw 2cqw;clip-path:var(--edge)}
+body.visual-v2 #bossHp{background:linear-gradient(90deg,#d43d2c,#ff8660)}
+body.visual-v2 #danger{z-index:6;border:1px solid #ffbd77a6;border-left:3px solid #ffb05f;background:linear-gradient(90deg,#662315f2,#391710ed);box-shadow:0 8px 28px #0006;clip-path:var(--edge)}
+body.visual-v2 #notice{z-index:6;background:linear-gradient(90deg,transparent,#06131ce8 20%,#071a23f2 50%,#06131ce8 80%,transparent);border-block:1px solid #d9bd7c29}
+body.visual-v2 #notice span{color:#ffbd79}
+body.visual-v2 #cue{z-index:6;background:#061722e8;border:1px solid #b9d5cb4d;border-left:2px solid var(--cyan);box-shadow:0 6px 20px #0005;clip-path:var(--edge)}
+body.visual-v2 #chain{z-index:6;color:#ffe0a0;text-shadow:0 2px 10px #000,0 0 18px #ff7d3155}
+body.visual-v2 .base{
+ z-index:4;background:linear-gradient(170deg,#102b37f5,#06141df7 68%);border-top:1px solid #c4a96b87;
+ padding:1.4% 4.4% max(1.5%,env(safe-area-inset-bottom));box-shadow:0 -12px 34px #020a104d
+}
+body.visual-v2 .base:before{content:"";position:absolute;left:0;right:0;top:2px;height:1px;background:linear-gradient(90deg,transparent,#8de9db88,transparent)}
+body.visual-v2 .wall-label{color:#d9e5df;letter-spacing:.08em}
+body.visual-v2 .wall-label i{color:#ffe0a0}
+body.visual-v2 #hp{color:#fff0cf;font-variant-numeric:tabular-nums}
+body.visual-v2 #health{background:repeating-linear-gradient(90deg,#69ddc5 0,#69ddc5 9.4%,#102832 9.4%,#102832 10%)}
+body.visual-v2 #health.low{background:repeating-linear-gradient(90deg,#ff6545 0,#ff6545 9.4%,#321b20 9.4%,#321b20 10%)}
+body.visual-v2 #pocket{gap:.6cqw}
+body.visual-v2 #pocket button,body.visual-v2 #pocket>span{
+ min-width:5.2cqw;height:5.2cqw;padding:0 .9cqw;justify-content:center;gap:.4cqw;
+ background:linear-gradient(145deg,#1a3944,#0a1c27);border:1px solid #8aa39e59;border-radius:2px;
+ box-shadow:inset 0 1px #d9f6ec14,0 2px 6px #0004;clip-path:polygon(0 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%)
+}
+body.visual-v2 #pocket button:hover{border-color:currentColor;background:#20434d}
+body.visual-v2 #horn{background:linear-gradient(155deg,#f6c477,#e99a4b 48%,#b9692e);border-top:1px solid #ffe8b6;box-shadow:inset 0 -3px #7d3d20,0 5px 16px #0004;color:#22150f}
+body.visual-v2 #horn:disabled{background:linear-gradient(0deg,#29434f var(--charge),#0c202c var(--charge));border-top-color:#78919b66;color:#b6cbd1;box-shadow:inset 0 0 0 1px #78919b45}
+body.visual-v2 #command{border:1px solid #a9c2b85c;background:linear-gradient(145deg,#193742,#0a1d28);clip-path:var(--edge);box-shadow:inset 0 1px #d9f6ec14}
+
+/* 桌面侧栏 */
+body.visual-v2 .side{padding-left:18px;border-left:1px solid #c5aa6d3b;text-shadow:0 2px 8px #000}
+body.visual-v2 .side:before{content:"";position:absolute;left:-2px;top:0;width:3px;height:42px;background:linear-gradient(var(--brass-hi),transparent)}
+body.visual-v2 #loadout{padding:18px;border:1px solid #9cafaa38;background:linear-gradient(145deg,#0b202bdd,#07151ee0);clip-path:var(--edge);box-shadow:0 18px 50px #0003}
+body.visual-v2 .eyebrow{color:#ffc07d;letter-spacing:.16em}
+body.visual-v2 .side h2{text-shadow:0 3px 16px #000;color:#fff1d9}
+body.visual-v2 .step.current{color:#ffd29a}
+body.visual-v2 .step.past{color:#83e4ce}
+body.visual-v2 .kitentry{padding:.7em .8em;margin-bottom:.7vh;background:linear-gradient(90deg,#b692590f,transparent);border-left:1px solid #b6925959}
+body.visual-v2 kbd{background:#102b36;border-color:#c8b27a66;box-shadow:inset 0 -2px #0005;color:#ffe1ad}
+
+/* 统一面板、卡片和营地组件 */
+body.visual-v2 #layer{background:radial-gradient(ellipse at center,#04131b8c,#01090edb);backdrop-filter:blur(9px) saturate(.72)}
+body.visual-v2 #panel{
+ background:
+  linear-gradient(135deg,#b692590d,transparent 32%),
+  repeating-linear-gradient(0deg,transparent 0 4px,#c8e5e503 4px 5px),
+  radial-gradient(ellipse at 15% 0,#214451,#102733 45%,#071620 100%);
+ border:1px solid #b49a685e;border-radius:3px;
+ box-shadow:inset 0 1px #e6f3e519,inset 0 0 0 4px #06131b33,0 28px 100px #000b;
+ clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))
+}
+body.visual-v2 #panel:before{width:38%;height:2px;background:linear-gradient(90deg,var(--brass-hi),var(--accent),transparent)}
+body.visual-v2 #panel:after{content:"";position:absolute;right:7px;bottom:7px;width:18px;height:18px;border-right:1px solid #d8bd7c80;border-bottom:1px solid #d8bd7c80;pointer-events:none}
+body.visual-v2 .modalhead{border-bottom:1px solid #a9c2ba2b;padding-bottom:10px;margin-bottom:14px}
+body.visual-v2 #sheetTitle{color:#fff0d5;text-shadow:0 2px 12px #0006;letter-spacing:.08em}
+body.visual-v2 .tabs{border-bottom-color:#c8ad703d}
+body.visual-v2 .tabs button.chosen{color:#ffd09a;box-shadow:inset 0 -2px var(--brass-hi)}
+body.visual-v2 .pick{
+ position:relative;overflow:hidden;border:1px solid #8aa09b52;border-left:3px solid var(--sc);border-radius:2px;
+ background:linear-gradient(110deg,#173541f2,#0a1e2af5);box-shadow:inset 0 1px #e3f4e710,0 6px 18px #0002;
+ clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);transition:border-color .18s,background .18s,transform .18s
+}
+body.visual-v2 .pick:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 0 50%,color-mix(in srgb,var(--sc) 15%,transparent),transparent 62%);opacity:.65}
+body.visual-v2 .pick:after{content:"";position:absolute;right:7px;top:7px;width:5px;height:5px;border-top:1px solid var(--sc);border-right:1px solid var(--sc);opacity:.65}
+body.visual-v2 .pick:hover{border-color:var(--sc);background:linear-gradient(110deg,#1d414e,#0c2431);transform:translateX(3px)}
+body.visual-v2 .pick .crest{position:relative;z-index:1}
+body.visual-v2 .pick .copy{position:relative;z-index:1}
+body.visual-v2 .pick .name{color:#fff2dc}
+body.visual-v2 .pick .description{color:#bed0d1}
+body.visual-v2 .pick.powered{box-shadow:inset 0 1px #e3f4e710,inset 0 0 24px color-mix(in srgb,var(--sc) 8%,transparent)}
+body.visual-v2 .pick.apex{border-top-color:#f5cc7c;background:linear-gradient(110deg,#3a3024e8,#171e27f5 65%)}
+body.visual-v2 .stats{background:#04131bc4;border:1px solid #ad99663d;border-radius:2px}
+body.visual-v2 .stats b{color:#ffe4b1}
+body.visual-v2 .gains span{background:#17333d;border:1px solid #88a49b30;border-radius:2px}
+body.visual-v2 #camp{background:linear-gradient(110deg,#020e18bd,#0a222bc4)}
+body.visual-v2 #camp .capbar{background:linear-gradient(180deg,#071923f5,#04121bd9);border-bottom-color:#b99d6252}
+body.visual-v2 #nav{background:#04121bee}
+body.visual-v2 #nav button[aria-pressed=true]{color:#ffd09a;background:linear-gradient(#ff9b3d20,transparent);box-shadow:inset 0 2px var(--accent)}
+body.visual-v2 .chart,body.visual-v2 #rampart,body.visual-v2 .bossbrief,body.visual-v2 .facility,body.visual-v2 .gearTile,body.visual-v2 .inspect,body.visual-v2 .history,body.visual-v2 .drop{
+ border-color:#a48f6252;box-shadow:inset 0 1px #e6f3e514,0 10px 28px #0003
+}
+body.visual-v2 .gearTile[aria-pressed=true]{border-color:var(--grade);box-shadow:inset 0 -2px var(--grade),0 0 18px color-mix(in srgb,var(--grade) 13%,transparent)}
+body.visual-v2 .member{border-color:#8c9c9359;border-radius:2px}
+body.visual-v2 .member.picked{border-color:#ffd08e;box-shadow:0 0 0 2px #ff9c4533,0 8px 26px #0005}
+body.visual-v2 .ability{border-color:#9bad9f42;background:#0b202aa8}
+body.visual-v2 .ability[open]{background:#102b36;border-left-color:var(--tone)}
+body.visual-v2 .libLink,body.visual-v2 .libTiles button{border-color:#9bad9f42}
+body.visual-v2 #toast{background:#071a24f5;border:1px solid #c5a96b6b;border-left:3px solid var(--brass-hi);box-shadow:0 10px 30px #0007}
+
+/* 低动态与画质降级 */
+@media(prefers-reduced-motion:reduce){
+ body.visual-v2 .broadcast:before{animation:none}
+ body.visual-v2 .pick:hover{transform:none}
+ body.visual-v2 #visualLayer{opacity:.72}
+}
+@media(max-width:600px){
+ body.visual-v2 .frame-code{display:none}
+ body.visual-v2 #home .mainDeck{gap:4px}
+ body.visual-v2 #home .mainDeck button{padding:7px 0}
+ body.visual-v2 #pocket button,body.visual-v2 #pocket>span{min-width:5.4cqw;height:5.4cqw}
+ body.visual-v2 #panel{padding:20px 16px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+ body.visual-v2 .pick{padding:12px 9px;gap:9px}
+ body.visual-v2 .modalhead{padding-bottom:8px;margin-bottom:10px}
+ body.visual-v2 #backdrop{filter:saturate(.78) contrast(1.08)}
+}
+@media(max-height:580px) and (orientation:landscape){
+ body.visual-v2 #panel{padding:13px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+ body.visual-v2 .pick{padding:7px 9px}
+ body.visual-v2 .modalhead{margin-bottom:7px;padding-bottom:6px}
+ body.visual-v2 .frame-code{display:none}
+ body.visual-v2 #loadout{padding:10px}
+}
+
+/* ===== 视觉总监升级 V3：统一材质 / 动作语法 / UI 减法 ===== */
+body.visual-v3{
+ --line:#79949a45;--line-hi:#b7c9c26b;--ease:cubic-bezier(.2,.8,.2,1);
+ --icon-ink:#07151e;--icon-light:#dcebea
+}
+/* 背景与舞台不再叠加密集扫描线，把对比度留给角色和技能。 */
+body.visual-v3 #backdrop:after{display:none}
+body.visual-v3 .frame-code{display:none}
+body.visual-v3 .frame-rule{opacity:.34}
+body.visual-v3 .frame-corner{width:14px;height:14px;border-color:#d8bd7c73}
+body.visual-v3 #stage:after{border-color:#d9bc7826;box-shadow:inset 0 0 42px #01080e38}
+/* 所有按钮共用“悬停抬起 / 按下回弹”，不再只靠变亮。 */
+body.visual-v3 button{transition:transform .16s var(--ease),border-color .16s var(--ease),background-color .16s var(--ease),box-shadow .16s var(--ease),color .16s var(--ease)}
+body.visual-v3 button:not(:disabled):hover{filter:none;transform:translateY(-1px)}
+body.visual-v3 button:not(:disabled):active{transform:translateY(1px) scale(.985)}
+body.visual-v3 button:focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
+body.visual-v3 .primary:active{box-shadow:inset 0 -1px #a8321b,0 3px 12px #ff5c2226}
+/* 面板保留层次，但减少纹理、内框和装饰角。 */
+body.visual-v3 #panel{
+ background:radial-gradient(ellipse at 12% 0,#214451 0%,#102733 42%,#071620 100%);
+ border-color:#a8916257;box-shadow:inset 0 1px #e6f3e51c,0 24px 80px #000a;
+ animation:panelArriveV3 .22s var(--ease)
+}
+body.visual-v3 #panel:before{width:30%;height:1px;opacity:.75}
+body.visual-v3 #panel:after{width:12px;height:12px;opacity:.45}
+body.visual-v3 .modalhead{border-bottom-color:#a9c2ba24;margin-bottom:12px}
+body.visual-v3 .pick{transition:transform .18s var(--ease),border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease)}
+body.visual-v3 .pick:before{opacity:.42}
+body.visual-v3 .pick:hover{transform:translateX(2px);box-shadow:inset 0 1px #e3f4e710,0 8px 20px #0003}
+body.visual-v3 .pick:active{transform:translateX(2px) scale(.993)}
+body.visual-v3 .pick.apex{border-top-color:#f5cc7c;background:linear-gradient(110deg,#3a3024e8,#171e27f5 65%)}
+/* HUD 降低装饰亮度，关键数值仍保持高对比。 */
+body.visual-v3 .hud{background:linear-gradient(180deg,#04121bf2 0%,#071b26df 56%,#071b2652 84%,transparent);border-bottom-color:#d6ba7d18}
+body.visual-v3 .hud:before{opacity:.55}
+body.visual-v3 .base{background:linear-gradient(170deg,#102b37f2,#06141df5 72%);box-shadow:0 -10px 28px #020a103d}
+body.visual-v3 .base:before{opacity:.55}
+body.visual-v3 .meter span{box-shadow:0 0 6px currentColor}
+body.visual-v3 #chain{text-shadow:0 2px 8px #000,0 0 10px #ff7d3133}
+body.visual-v3 .side{border-left-color:#c5aa6d2b}
+body.visual-v3 .kitentry{background:linear-gradient(90deg,#b692590b,transparent);border-left-color:#b6925940}
+/* 高频图标统一光源、描边和底部接触阴影，保留原有图案与品质色。 */
+body.visual-v3 :is(.avatar,.orb,.gem,.jewelArt,.sealGem,.crest){
+ filter:drop-shadow(0 3px 3px #01080db8) drop-shadow(0 0 1px #d9f3ef2b)
+}
+body.visual-v3 .avatar{
+ border-radius:3px;box-shadow:inset 0 0 0 1px #d8e7df3b,inset 0 -10px 16px #03101859,inset 0 8px 12px #d8f5ef0d
+}
+body.visual-v3 .pick .crest{
+ background:radial-gradient(circle at 38% 28%,color-mix(in srgb,var(--sc) 24%,#17313c),#071720 72%);
+ border-color:color-mix(in srgb,var(--sc) 48%,#79949a);box-shadow:inset 0 1px #f2fff426,0 4px 10px #01080d66
+}
+body.visual-v3 .talent i,body.visual-v3 .sealGem{
+ background:radial-gradient(circle at 40% 30%,color-mix(in srgb,currentColor 20%,#17313c),#071720 74%);
+ border:1px solid color-mix(in srgb,currentColor 42%,#79949a);box-shadow:inset 0 1px #f2fff426,0 4px 10px #01080d59
+}
+body.visual-v3 .gearTile[aria-pressed=true]{box-shadow:inset 0 -2px var(--grade),inset 0 0 18px color-mix(in srgb,var(--grade) 9%,transparent)}
+body.visual-v3 .member.picked{box-shadow:0 0 0 1px #ffd08e66,0 7px 20px #0005}
+body.visual-v3 .pips u.next{animation:pipReadyV3 1.8s ease-in-out infinite}
+@keyframes panelArriveV3{from{opacity:0;transform:translateY(8px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes pipReadyV3{50%{box-shadow:0 0 9px var(--sc);filter:brightness(1.25)}}
+@media(prefers-reduced-motion:reduce){
+ body.visual-v3 button,body.visual-v3 .pick{transition:none}
+ body.visual-v3 #panel{animation:none}
+ body.visual-v3 .pips u.next{animation:none}
+}
+@media(max-width:600px){
+ body.visual-v3 #panel{padding:18px 14px}
+ body.visual-v3 .pick{padding:11px 9px}
+ body.visual-v3 .modalhead{margin-bottom:10px}
+ body.visual-v3 .frame-corner{width:11px;height:11px}
+}
+
+/* ===== 视觉总监升级 V4：三层战场 / 轮廓保护 / 次级页面精修 ===== */
+body.visual-v4{
+ --line:#78959a3d;--line-hi:#b9ccc36b;--ease:cubic-bezier(.16,.84,.24,1);
+ --icon-ink:#07151e;--icon-light:#e5efeb;--danger:#ff8054;--safe:#7ce7d2
+}
+/* 地面语义已并入 field，覆盖层只承担前景氛围、软边轮廓切口与战术标记。 */
+body.visual-v4 #field{z-index:0}
+body.visual-v4 #visualLayer{z-index:3;mix-blend-mode:normal}
+body.visual-v4 .stage-frame{z-index:2}
+body.visual-v4 #stage:after{z-index:2;border-color:#d9bc7824;box-shadow:inset 0 0 46px #01080e42}
+body.visual-v4 .frame-rule{opacity:.22}
+body.visual-v4 .frame-corner{opacity:.72}
+body.visual-v4 .hud,body.visual-v4 .base{z-index:4}
+
+/* 地图：保留航线与节点，次要标签退后，当前目标始终一眼可见。 */
+body.visual-v4 .chart{box-shadow:0 0 0 1px #6f949c66,0 18px 54px #00121a8c,inset 0 0 42px #081221b8}
+body.visual-v4 .chart:after{content:"";position:absolute;inset:7%;border:1px solid #a8c8c71b;border-radius:50%;pointer-events:none}
+body.visual-v4 .pin span{transition:opacity .16s var(--ease),transform .16s var(--ease);opacity:.62;transform:translateY(0)}
+body.visual-v4 .pin:hover span,body.visual-v4 .pin:focus-visible span{opacity:1;transform:translateY(-1px)}
+body.visual-v4 .pin.active span,body.visual-v4 .pin.next span{opacity:1}
+body.visual-v4 .pin.active b{box-shadow:0 0 0 4px #291912b8,0 0 0 6px #ffc7819c,0 0 24px 6px #ff6b2073}
+body.visual-v4 .mapBadge,body.visual-v4 .mapStar{backdrop-filter:blur(5px);background:#061720d9}
+
+/* 防线与研究所：用设施图标板、横向层级和背景雷达纹理替代纯列表。 */
+body.visual-v4 .workshop:has(.facilities){position:relative;isolation:isolate}
+body.visual-v4 .workshop:has(.facilities):before{
+ content:"";position:absolute;inset:-28px -34px;z-index:-1;pointer-events:none;border-radius:28px;
+ background:radial-gradient(circle at 88% 12%,#ff9a4a12,transparent 34%),radial-gradient(circle at 12% 82%,#69e6d51a,transparent 38%),repeating-radial-gradient(circle at 50% 50%,transparent 0 31px,#9ac7c708 32px 33px)
+}
+body.visual-v4 .workshop:has(.facilities)>*{position:relative;z-index:1}
+body.visual-v4 .facilities{gap:14px}
+body.visual-v4 .facilityCard{position:relative;border-color:#6f919b4d;background:linear-gradient(115deg,#14313d,#0a1e29 72%);box-shadow:inset 0 1px #e6f3e514,0 12px 30px #0003}
+body.visual-v4 .facilityCard:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:linear-gradient(transparent,var(--brass-hi),transparent);opacity:.66}
+body.visual-v4 .facilityCard .facility{padding:14px 13px;gap:12px}
+body.visual-v4 .facility>i{
+ width:46px;height:46px;display:grid;place-items:center;flex:none;color:#ffe0a6;
+ border:1px solid #b69a6866;background:radial-gradient(circle at 38% 28%,#355764,#0a1d28 72%);
+ box-shadow:inset 0 1px #f4fff21f,0 5px 14px #01080d66;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))
+}
+body.visual-v4 .facility>i svg{width:25px;height:25px;stroke-width:1.65}
+body.visual-v4 .facility h3{color:#fff0d8}
+body.visual-v4 .facility p{color:#b9cdd1}
+body.visual-v4 .facility button{background:linear-gradient(145deg,#1d4b57,#0d2633);border-color:#6ca19b66;box-shadow:inset 0 1px #dffff21a}
+body.visual-v4 .tuneRow{background:linear-gradient(90deg,#0a2029,#071923);border-top-color:#6f919b2b}
+
+/* 挑战页：首领肖像、威胁层级与主操作形成明确三角构图。 */
+body.visual-v4 .huntBanner{
+ min-height:168px;padding:20px 18px 18px 24px;border-color:#c06a5066;
+ background:radial-gradient(ellipse at 82% 44%,#ff9a4a24,transparent 46%),linear-gradient(112deg,#351d29,#5d1d3466 68%,#1a1724d9)
+}
+body.visual-v4 .huntBanner:before{width:230px;height:230px;right:-8px;background:radial-gradient(circle,#fa87484a,transparent 70%);border-color:#ff9c8138}
+body.visual-v4 .huntBanner canvas{width:42%;max-width:180px;filter:drop-shadow(0 8px 12px #160b19cc)}
+body.visual-v4 .huntBanner h2{text-shadow:0 3px 16px #160b19}
+body.visual-v4 .huntBanner em{background:#2a1724a6;border-color:#ffb69866}
+body.visual-v4 .huntPrize{border-left:2px solid var(--brass-hi);background:linear-gradient(90deg,#b6925914,transparent);padding:9px 11px}
+body.visual-v4 .huntlist .huntpin{transition:transform .16s var(--ease),border-color .16s var(--ease),background .16s var(--ease)}
+body.visual-v4 .huntlist .huntpin:hover{transform:translateX(2px)}
+body.visual-v4 .huntlist .huntpin[aria-pressed=true]{border-color:#ffab72;background:linear-gradient(100deg,#6e352fb8,#2b1a27f2 72%)}
+
+/* 高频图标统一受光方向、边缘与底部接触阴影，保留原有图案和品质色。 */
+body.visual-v4 :is(.avatar,.orb,.gem,.sealGem,.crest,.jewelArt){
+ filter:drop-shadow(0 4px 4px #01080dbd) drop-shadow(0 0 1px #e7fff42e)
+}
+body.visual-v4 .avatar{
+ border-radius:4px;box-shadow:inset 0 0 0 1px #e1eee34d,inset 0 -12px 18px #03101866,inset 0 9px 14px #d8f5ef14;
+ transition:transform .18s var(--ease),box-shadow .18s var(--ease)
+}
+body.visual-v4 button svg{stroke-width:1.72}
+body.visual-v4 .facility>i svg,body.visual-v4 .libLink i svg{stroke-width:1.65}
+body.visual-v4 .pick .crest,body.visual-v4 .talent i,body.visual-v4 .sealGem{
+ border-color:color-mix(in srgb,currentColor 46%,#79949a);box-shadow:inset 0 1px #f2fff438,inset 0 -7px 12px #03101859,0 5px 12px #01080d73
+}
+body.visual-v4 .gearTile[aria-pressed=true] .gem{transform:translateY(-2px)}
+
+/* 动效按操作含义区分：卡牌错峰落位、选择吸附、英雄选中轻微抬起。 */
+body.visual-v4 .pick{animation:cardDealV4 .26s var(--ease) both}
+body.visual-v4 .pick:nth-child(2){animation-delay:.035s}
+body.visual-v4 .pick:nth-child(3){animation-delay:.07s}
+body.visual-v4 .gearTile[aria-pressed=true]{animation:selectSnapV4 .2s var(--ease)}
+body.visual-v4 .faces button[aria-pressed=true] .avatar{transform:translateY(-2px) scale(1.035);box-shadow:inset 0 0 0 1px #ffe0a088,0 7px 16px #01080d99}
+body.visual-v4 .portraitBanner .avatar{transition:translate .24s var(--ease),scale .24s var(--ease),filter .24s var(--ease)}
+body.visual-v4 .portraitBanner:hover .avatar{translate:0 -2px;scale:1.012}
+@keyframes cardDealV4{from{opacity:0;transform:translateY(7px) scale(.994)}to{opacity:1;transform:none}}
+@keyframes selectSnapV4{0%{transform:scale(.985)}62%{transform:scale(1.008)}100%{transform:scale(1)}}
+
+@media(max-width:600px){
+ body.visual-v4 .chart .pin:not(.active):not(.next) span{display:none}
+ body.visual-v4 .pin.active span,body.visual-v4 .pin.next span{display:block}
+ body.visual-v4 .facilityCard .facility{padding:12px 10px;gap:9px}
+ body.visual-v4 .facility>i{width:39px;height:39px}
+ body.visual-v4 .facility>i svg{width:22px;height:22px}
+ body.visual-v4 .huntBanner{min-height:142px;padding:16px 13px 15px 17px}
+ body.visual-v4 .huntBanner canvas{max-width:138px}
+ body.visual-v4 .huntPrize{padding:8px 9px}
+ body.visual-v4 .frame-rule{display:none}
+ body.visual-v4 .pick{animation-duration:.2s}
+}
+@media(max-height:580px) and (orientation:landscape){
+ body.visual-v4 .chart .pin:not(.active):not(.next) span{display:none}
+ body.visual-v4 .facilityCard .facility{padding:8px 9px}
+ body.visual-v4 .facility>i{width:36px;height:36px}
+ body.visual-v4 .huntBanner{min-height:120px;padding:12px 14px}
+ body.visual-v4 .huntBanner canvas{max-width:120px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.visual-v4 .pick,body.visual-v4 .gearTile[aria-pressed=true]{animation:none}
+ body.visual-v4 .avatar,body.visual-v4 .pin span,body.visual-v4 .huntpin{transition:none}
+ body.visual-v4 .portraitBanner:hover .avatar{translate:none;scale:none}
+ body.visual-v4 .faces button[aria-pressed=true] .avatar{transform:none}
+}
+

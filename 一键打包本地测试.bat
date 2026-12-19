@@ -5,7 +5,7 @@ cd /d "%~dp0"
 if exist "setTimeout(resolve" del /f /q "setTimeout(resolve" >nul 2>&1
 if exist "{" del /f /q "{" >nul 2>&1
 echo ==================================================
-echo   雾港尸潮 - 本地一键打包测试 (V19.5)
+echo   雾港尸潮 - 本地一键打包测试 (V19.6)
 echo ==================================================
 echo.
 where node >nul 2>&1
