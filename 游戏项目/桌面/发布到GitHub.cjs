@@ -30,6 +30,16 @@ function createPrompt() {
   return { ask, close: () => rl.close() };
 }
 
+function readClipboard() {
+  const res = cp.spawnSync(
+    'powershell',
+    ['-NoProfile', '-Command', '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw'],
+    { encoding: 'utf8', windowsHide: true }
+  );
+  if (res.status !== 0) return '';
+  return (res.stdout || '').replace(/^\uFEFF/, '').replace(/\r?\n+/g, ' ').trim();
+}
+
 function gitCapture(args) {
   const res = cp.spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true });
   return { ok: res.status === 0, stdout: (res.stdout || '').trim(), stderr: (res.stderr || '').trim() };
@@ -290,8 +300,21 @@ async function main() {
     if (cfg.notes) {
       console.log(`  当前更新说明：${cfg.notes}`);
     }
-    const notesInput = await ui.ask('请输入本次更新说明（显示在玩家客户端更新弹窗中，直接回车沿用当前）');
-    const notes = notesInput || cfg.notes || `${verInfo.tag} 版本更新与体验优化。`;
+    let notes = '';
+    while (!notes) {
+      const notesInput = await ui.ask('请输入本次更新说明（输入 v 自动读取剪贴板，直接回车沿用当前）');
+      if (/^(v|paste|clip)$/i.test(notesInput)) {
+        const clip = readClipboard();
+        if (clip) {
+          notes = clip;
+          console.log(`  已从剪贴板读取：${notes}`);
+        } else {
+          console.log('  [提示] 剪贴板为空，请先复制更新说明后再输入 v，或直接回车沿用当前。');
+        }
+      } else {
+        notes = notesInput || cfg.notes || `${verInfo.tag} 版本更新与体验优化。`;
+      }
+    }
 
     // 同步配置和版本号
     cfg.owner = owner;

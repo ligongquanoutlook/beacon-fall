@@ -17,8 +17,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("雾港尸潮")]
 [assembly:AssemblyProduct("雾港尸潮 · 穿云机群")]
-[assembly:AssemblyVersion("19.4.0.0")]
-[assembly:AssemblyFileVersion("19.4.0.0")]
+[assembly:AssemblyVersion("19.5.0.0")]
+[assembly:AssemblyFileVersion("19.5.0.0")]
 
 internal static class Program {
     internal static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
@@ -125,7 +125,7 @@ internal sealed class TimeoutWebClient: WebClient {
         HttpWebRequest http=req as HttpWebRequest;
         if(http!=null) {
             http.ReadWriteTimeout=timeoutMs;
-            http.UserAgent="FogPort-Updater/19.4";
+            http.UserAgent="FogPort-Updater/19.5";
             http.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
         }
         return req;
@@ -465,7 +465,7 @@ internal sealed class GameWindow: Form {
     bool full,started,playing;
     public GameWindow(){
         releaseCfg=Updater.LoadConfig();
-        string verTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.4";
+        string verTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.5";
         Text="雾港尸潮  ·  穿云机群   "+verTag;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(5,20,31);
@@ -571,7 +571,7 @@ internal sealed class GameWindow: Form {
     void TryShowPendingUpdate() {
         if(pendingUpdate==null || playing || updatePrompted || IsDisposed)return;
         updatePrompted=true;
-        string localTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.4";
+        string localTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.5";
         using(UpdateDialog dlg=new UpdateDialog(releaseCfg,pendingUpdate,localTag)) {
             dlg.ShowDialog(this);
             if(dlg.UpdatedReady) {
@@ -599,7 +599,7 @@ internal sealed class GameWindow: Form {
             click('#dismiss');click('#back');click('#riftDemo');
             return [q('.story small').innerText,state,changed,info,exp,!!q('#exitTide')];
         })()");
-        if(book.Read()=="" || book.Previous()=="" || !result.Contains("V19.4") || !result.Contains("已导出") || !result.Contains("true"))throw new Exception("存档或画面验证失败 "+result);
+        if(book.Read()=="" || book.Previous()=="" || !result.Contains("V19.5") || !result.Contains("已导出") || !result.Contains("true"))throw new Exception("存档或画面验证失败 "+result);
         if(before!="" && before!=book.Read())throw new Exception("读回结果有偏差");
         await Task.Delay(270);
         await Shot(c,"试演");
