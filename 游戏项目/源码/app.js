@@ -263,8 +263,8 @@
         ['skull','第 15 波 · 甲壳','首领降至 70% 生命时披甲 4.5 秒，减伤 22.5%。克制属性能击破甲壳，3 秒内增伤 18%。怒涛和极夜未及时破甲会召来两名疾行者。剩余 30% 生命时甲壳碎裂，至少有 2 秒增伤。'],
         ['crown','队长自动','点战场上方王冠切换自动或手动。自动时也能点头像提前释放，潮盾仍由你决定。'],
         ['star','终潮与混搭','六系技能升到 6 级，自动获得终潮招式。两件同系搭配一件指定副系装备，主攻每命中 12 次触发混搭技。首页点「技能图谱 → 终潮与混搭」查看配装。'],
-        ['map','长夜航线','10 章共 50 关，点地图上方的章节名可选章。每站守住 15 波。通关得一星，剩余至少一半耐久、完成一次进化各加一星。重玩保留最高星数。'],
-        ['again','三星扫荡','主线据点拿到三星后，已通关的常规难度可以直接扫荡。获得该难度重守奖励，远征箱和保底照常累积。'],
+        ['map','长夜航线','10 章共 50 关，点地图上方的章节名可选章。每站守住 15 波。结算满血得三星（资源 130%、芯片额外 +1、装备高品率上浮、25% 概率多掉 1 颗宝石与 45% 掉额外星砂）；半血及以上得二星（100% 标准收益、必掉宝石、20% 掉额外星砂）；半血以下得一星（重守 70% 收益、仅保底出传说/暗金、50% 掉宝石）。重玩保留最高星数。'],
+        ['again','三星扫荡','主线每关与深渊每层满血三星后开放扫荡，各自拥有 3 次免费次数；用完后每次消耗 1 张扫荡券。扫荡按三星收益发放（不掉扫荡券），远征箱和保底照常累积；手动通关各模式可按星级概率掉落扫荡券。'],
         ['mark','射程与强化','尸群走过前 10% 路段后自动开火。铁衣抗晕，胀爆者灼烧后失去冰抗，晶甲卫受冻时电抗减半。选卡 15 秒后随机强化，查阅配方、流派时暂停。'],
         ['up','成长训练','每次主线首通，基础攻击 +2，耐久 +3，获得 2 点专精。点地图上的基础攻击可加点或免费重置。基础训练每两关开放一级，额外增加 1 点基础攻击。'],
         ['star','星痕觉醒','每 5 级专精更换战斗外观。10、20 级额外强化技能。研究所的「符文神器」可预览各档效果、装配符文和神器。同系 3 件装备触发套装技。装备与孔中同系宝石各计 1 件，2 件增伤 8%，4 件对首领额外 +12%，6 件开启暗金特效。'],
@@ -500,6 +500,7 @@
        <p>${king?won?'本区累计击退 '+stats.watch.kings[g.chapter]+' 次':'世界首领需守满 15 波。':(r.record?'刷新纪录 · ':'')+'最高 '+stats.watch.peak+' 波　·　每 5 波一份奖励'}</p>
        ${a?`<button id="expeditionDrop" class="chestReveal" style="--quality:${Voyage.grades[a.q].color}">${Salvage.prize(true)}<span><b>${Voyage.grades[a.q].name} · ${L.titles[a.school]+L.slots[a.slot]}${a.drop?'':' · 已暂存'}</b>${a.q===4?'<span>✦ '+w.legends[a.school].join(' · ')+'</span>':''}</span>${icon('chev')}</button>`:''}
        ${king&&won?curioCard(g.chapter)+camp.sealDrop(g.chapter,2):''}${r.gems?`<p class="goldPaid">◆ ${L.gemName(r.gem)} ×${r.gems}　·　星砂 +${r.dust}</p>`:''}
+       ${r.ticketDrop?`<p class="goldPaid" style="color:#8af7df">✦ 扫荡券 +${r.ticketDrop}（持有 ${stats.tickets||0} 张）</p>`:''}
        ${r.promotions}${state.ok?'':'<p>存储不可用，请在地图右上角导出进度。</p>'}
        <details class="resultstats"><summary>战斗记录 · 战斗排行</summary>${breakdown()}${gains()}</details>
        <div class="panelactions">${btn('next','返回挑战','primary','skull')}<div class="dual">${btn('retry','重新挑战')}${btn('quit','英雄整备')}</div></div>`);
@@ -533,14 +534,20 @@
     const mode=game.trial?'回潮试炼':Voyage.tiers[tier].name;
     const detail=deep?(won?game.weather.name+' · 第 '+deep+' 层　深渊星砂 +'+r.deep.dust+(r.deep.first?'（含首胜 12）':''):'第 '+game.wave+' 波失守。'+game.weather.name+'天气，'+game.weather.plus+'。'):won&&game.trial?'回潮试炼完成 · 参照第 '+(game.trialArea+1)+' 关　星砂 +'+r.trialDust:won?(hunt?m.name+' · '+mode+'挑战完成，三位首领已全部击退。':m.ending):
       '第 '+game.wave+' 波失守。'+(hunt?Voyage.hunts[i].tip:game.night?'晶甲卫可用雾笛破甲。已获得的宝箱会带回营地。':m.tactic);
-    const loot=r.initial?'首通奖励':won?(r.firstTier?mode+'首胜':'守卫奖励'):'回收物资';
+    const starName=hunt?['','残血','稳健','满血'][r.gradeStar||0]:['','一星','二星','三星'][r.gradeStar||0];
+    const ratePct=Math.round((r.rate||1)*100);
+    const loot=(r.initial?'首通':won?(r.firstTier?mode+'首胜':'守卫'):'回收物资')+(won&&r.gradeStar?' · '+starName+' '+ratePct+'%':'');
     const drops=r.loot.length?'<div class="drops">'+camp.lootRows(r.loot)+'</div>':'';
+    const extraDrops=[];
+    if(r.bonusDust)extraDrops.push(starName+'额外星砂 +'+r.bonusDust);
+    if(r.ticketDrop)extraDrops.push('扫荡券 +'+r.ticketDrop+'（持有 '+(stats.tickets||0)+' 张）');
     const unlock=won&&r.firstTier&&Voyage.tiers[tier+1];
     overlay(won?'win':'loss',head(title,won&&!hunt?camp.stars(r.stars):'<small>'+game.wonWaves+' / 15 波</small>')+
       '<p>'+detail+'</p><div class="stats"><section><b>'+game.kills+'</b>击退</section><section><b>'+game.bestCombo+'</b>最高连击</section><section><b>'+duration(game.clock)+'</b>坚守时间</section></div>'+
       '<details class="resultstats"><summary>战斗排行　LV.'+(game.level+1)+' · 融合 '+game.links.size+'</summary><p>耐久 '+game.hp+' / '+game.max+'　鸣笛 '+game.horns+' 次　队长技 '+game.orders+' 次</p>'+breakdown()+gains()+'</details>'+
       '<div class="resultloot">'+loot+camp.item('parts','+'+r.parts)+camp.item('chips','+'+r.chips)+'</div>'+drops+
-      (deep&&won?curioCard(game.chapter):'')+(r.chest?camp.recap(r.chest):'')+r.promotions+
+      (deep&&won?curioCard(game.chapter):'')+(r.chest?camp.recap(r.chest):'')+
+      (extraDrops.length?'<p class="goldPaid" style="margin-top:8px">✦ '+extraDrops.join('　·　')+'</p>':'')+r.promotions+
       (r.initial&&(i+1)%5===0?'<p class="unlock">本章已开放世界首领与无尽尸潮</p>':'')+
       (unlock?'<p class="unlock">已解锁'+(hunt?'首领挑战':'据点防守')+' · '+unlock.name+'</p>':'')+
       (r.initial?'<div class="promotion"><b>守卫 Lv.'+(i+1)+' → '+(i+2)+'</b>　攻击 +2　耐久 +3　专精 +2</div>':'')+

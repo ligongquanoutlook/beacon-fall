@@ -830,7 +830,7 @@ const Harbor = (() => {
           if(z.attack<=0){
             z.attack=ENEMY[z.kind].interval;
             const rawHit=ENEMY[z.kind].hit+(z.kind==='v'&&this.chapter===3?8:0);
-            this.impact(z.x,Math.round(rawHit*1.5*(1+this.chapter*.18+this.tier*.22)));
+            this.impact(z.x,Math.round(rawHit*(1+this.chapter*.18+this.tier*.22)));
             if(z.kind==='v'){this.emit('pop',{z,r:86});this.damage(z,z.hp,'fuse')}
             if(this.hp<=0)break
           }
@@ -848,12 +848,12 @@ const Harbor = (() => {
         if(this.bossCD<=0){
           if(this.hunt&&this.style===1)this.boss.hp=Math.min(this.boss.max,this.boss.hp+Math.ceil(this.boss.max*.12));
           if(this.hunt&&this.style===3)this.spawnGroup('cu');
-          this.impact(240,Math.round((24+this.style*9+this.chapter*2+(this.night?22:0)+(this.hunt?this.tier*10:0)+(this.hunt&&this.style===2?35:0))*1.5));this.bossCD=this.boss.monarch&&this.kingPhase===3?5:7.5;this.emit('quake');
+          this.impact(240,24+this.style*9+this.chapter*2+(this.night?22:0)+(this.hunt?this.tier*10:0)+(this.hunt&&this.style===2?35:0));this.bossCD=this.boss.monarch&&this.kingPhase===3?5:7.5;this.emit('quake');
           if(this.hp<=0){this.check();return}
         }
       }
       for(const a of this.spit){
-        if((a.age+=dt)>=a.life)this.impact(a.tx,a.damage??Math.round((4+Math.floor(this.chapter/2))*1.5))
+        if((a.age+=dt)>=a.life)this.impact(a.tx,a.damage??(4+Math.floor(this.chapter/2)))
       }
       if(this.spit.length)this.spit=this.spit.filter(a=>a.age<a.life);
       if(this.hp<=0){this.check();return}

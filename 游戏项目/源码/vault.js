@@ -90,16 +90,31 @@ function gear(v,q,school,rng,slot=Math.floor(rng()*3)){
   const o={id:++v.seq,slot,q,school,lines,rank:0,locked:false};
   v.bag.unshift(o);return o
 }
-function award(d,g){
+function award(d,g,stars){
   const v=d.vault,i=g.area,rng=g.gearRandom;
+  const star=stars===1||stars===3?stars:2;
   const slot=nextSlot(v,i),times=v.wins[i]=Math.min(9999999,v.wins[i]+1);
   const school=focus(i),r=rng(),extraChance=g.tier*.028+(g.hunt?.05:0)+Math.floor(i/5)*.004;
-  const roll=r<.018+extraChance*.22?4:r<.10+extraChance?3:r<.41+extraChance?2:r<.82?1:0;
+  const p4=star===1?0:(.018+extraChance*.22)*(star===3?1.5:1);
+  const p3=star===1?(.10+extraChance)*.5:.10+extraChance+(star===3?.08:0);
+  const p2=star===1?(.41+extraChance)*.5:.41+extraChance+(star===3?.08:0);
+  const p1=star===1?.72:star===3?.88:.82;
+  const roll=r<p4?4:r<p3?3:r<p2?2:r<p1?1:0;
   const q=Math.max(g.floor?Math.min(3,g.floor+1):0,roll,times%10===0?4:times%3===0?3:g.hunt||times===1?2:0);
-  const gem=school*5+Number(g.tier===2||rng()<.11);
-  add(v,'gems',gem,1);
+  let gem=-1,extraGem=-1;
+  if(star===1){
+    if(rng()<.5)gem=school*5
+  }else if(star===2){
+    gem=school*5+Number(g.tier===2||rng()<.1)
+  }else{
+    gem=school*5+Number(g.tier===2||rng()<.25);
+    if(rng()<.25)extraGem=school*5+Number(g.tier===2||rng()<.25)
+  }
+  if(gem>=0)add(v,'gems',gem,1);
+  if(extraGem>=0)add(v,'gems',extraGem,1);
   // 沿用本箱的品质随机数。实战和扫荡共用保底，不影响后续掉落序列。
-  const eclipse=times%10===0||r<.004;
+  const eclipseRate=star===1?0:star===3?.006:.004;
+  const eclipse=times%10===0||(eclipseRate>0&&r<eclipseRate);
   const drop=gear(v,q,school,rng,slot);
   if(eclipse){
     if(drop){drop.eclipse=true;drop.locked=true}
@@ -108,7 +123,7 @@ function award(d,g){
       const j=slot*6+school;v.umbra[j]=Math.min(v.pending[j*5+4],v.umbra[j]+1)
     }
   }
-  return {times,q,drop,gem,school,...(eclipse?{eclipse:true}:{}),...(i%5===4?{sigil:Math.floor(i/5)}:{})}
+  return {times,q,drop,gem,extraGem,school,stars:star,...(eclipse?{eclipse:true}:{}),...(i%5===4?{sigil:Math.floor(i/5)}:{})}
 }
 function pending(v,index,rng=Math.random){
   if(!valid(index,89)||!v.pending[index]||v.bag.length>=limit)return false;

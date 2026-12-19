@@ -3,6 +3,9 @@ function openTrench(ctx){
  const {d,c,f,tabs,icon,stars,select,open,go,wear,sweep,show}=ctx;
  const V=Voyage,B=V.B,site=c*5+4,here=V.W.realms[c],r=B.item(d,c),slot=B.item(d);
  const w=B.skies(c,f),ok=B.allowed(d,site,f),cleared=B.stars(d,c,f),gate=d.ranks[site]===3;
+ const deepOpen=V.deepSweepUnlocked(d,site,f),deepLeft=V.deepSweepLeft(d,c,f),tickets=d.tickets||0,canGoSweep=V.canDeepSweep(d,site,f);
+ const sweepLabel=!deepOpen?'三星扫荡':deepLeft>0?'三星扫荡 '+deepLeft+'/'+V.SWEEP_FREE:tickets>0?'用券扫荡 ×'+tickets:'扫荡已用完';
+ const sweepTip=!deepOpen?'本层满血三星通关后开放扫荡（每层 3 次免费，用完后消耗扫荡券）':deepLeft>0?'三星扫荡 · 本层免费剩余 '+deepLeft+'/'+V.SWEEP_FREE+' 次，用完后消耗扫荡券（按三星收益发放，不掉券）':tickets>0?'本层免费扫荡已用完，消耗 1 张扫荡券继续扫荡（持有 '+tickets+' 张）':'本层 3 次免费扫荡已用完且暂无扫荡券，手动通关可概率掉落扫荡券';
  const $=id=>document.getElementById(id),idx=n=>String(n).padStart(2,'0');
  const current=d.vault.keepsake===c,kills=d.watch.kings[c],chap=V.X.charts[c];
  const layers=[1,2,3].map(n=>`<button data-deep="${n}" aria-pressed="${f===n}">
@@ -23,7 +26,7 @@ function openTrench(ctx){
   <div class="deepNote"><span>极夜生命 ×${B.scale[f].toFixed(2)}</span><span>第 5、10、15 波首领</span></div>
   <p class="deepPrize">${gate?(ok?'至少'+(f===1?'稀有':'史诗')+'装备 · 星砂 +'+4*f+(cleared?'':' · 首胜再领 12'):'守住上一层后开放本层'):'守住第 '+(site+1)+' 关极夜，解锁本区深渊'}</p>
   <div class="deepActs"><button id="deepStart" class="primary">${label} ${icon('chev')}</button>
-    <button id="deepSweep" ${cleared===3?'':'disabled'}>三星扫荡</button></div></section>
+    <button id="deepSweep" title="${sweepTip}" ${canGoSweep?'':'disabled style="opacity:.52;filter:saturate(.35)"'}>${sweepLabel}</button></div></section>
   <section class="deepShelf" style="--sea:${chap.color}">
     <div class="deepRow"><h3>首领遗珍</h3><small>${slot?'佩戴中 · '+slot.name:'独立槽 · 未佩戴'}</small></div>
     <div class="seaCollection">${gear}</div>

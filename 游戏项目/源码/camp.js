@@ -3,10 +3,10 @@
 function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPreview,formationPreview,duetPreview,book,save,overlay,close,beep,state}){
   const {crew,mods,route,lab,progress}=Voyage,$=id=>document.getElementById(id);
   const nav=[['map','世界地图'],['team','英雄'],['shield','防线'],['chip','研究所'],['skull','挑战']];
-  const tags=['零件','芯片','星砂'],money=['parts','chips','dust'];
+  const tags=['零件','芯片','星砂','扫荡券'],money=['parts','chips','dust','tickets'];
   const num=i=>String(i+1).padStart(2,'0');
   const people=i=>'<i class="avatar" style="--x:'+((i%3)*50)+'%;--y:'+(i>=3?100:0)+'%"></i>';
-  const item=(kind,n)=>'<span class="coin '+kind+'">'+icon(kind==='parts'?'gear':kind==='dust'?'dust':'chip')+n+'</span>';
+  const item=(kind,n)=>'<span class="coin '+kind+'"'+(kind==='tickets'?' style="color:#8af7df"':'')+'>'+icon(kind==='parts'?'gear':kind==='dust'?'dust':kind==='tickets'?'again':'chip')+n+'</span>';
   const cost=k=>{const a=lab[k],v=d.up[k];return v>=a.cost.length?'已满级':item(a.currency,a.cost[v])};
   const stars=n=>'<span class="stars" aria-label="'+n+' 星">'+[0,1,2].map(i=>'<i class="'+(n>i?'lit':'')+'">'+icon('star')+'</i>').join('')+'</span>';
   const site=i=>num(i)+' · '+route[i].name;
@@ -43,7 +43,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     if(!state.ok)toast('本局进度暂存在内存中，请到存档管理导出。')
   }
   function paint(){
-    $('wallet').innerHTML=money.map((k,i)=>'<span title="'+tags[i]+'">'+item(k,d[k])+'<em>'+tags[i]+'</em></span>').join('');
+    $('wallet').innerHTML=money.map((k,i)=>'<span title="'+tags[i]+'">'+item(k,d[k]||0)+'<em>'+tags[i]+'</em></span>').join('');
     const pending=d.staff.length<Math.min(crew.length,1+progress(d))||d.staff.some(i=>Voyage.P.sheet(d,i).ready);
     $('nav').innerHTML=nav.map(([ic,title],i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+icon(ic)+title+((i===1&&pending||i===3&&(X.growth(d).free||Vault.claimable(d).length))?'<u></u>':'')+'</button>').join('');
     $('nav').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{beep();if(i===3)gear=false;open(i)});
@@ -134,7 +134,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     return '<div class="rankPair"><button class="rankLink" id="train"><span>'+icon('crown')+' Lv.'+a.level+' <b>基础攻击 '+a.attack+'</b></span><strong>'+(a.free?'专精点 '+a.free:'成长训练')+icon('chev')+'</strong></button><button id="vaultOpen" class="showGear">'+icon('box')+'装备宝石'+(Vault.claimable(d).length?'<u></u>':'')+'</button><button id="quickPlans" class="showGear">预设</button></div>'
   }
   function sweep(btn,deep=0){
-    if(!btn.isConnected||btn.disabled||(!deep&&!Voyage.canSweep(d,selected,tier)))return;
+    if(!btn.isConnected||btn.disabled||(deep?!Voyage.canDeepSweep(d,selected,deep):!Voyage.canSweep(d,selected,tier)))return;
     btn.disabled=true;
     const i=selected,mode=deep?'深渊 · '+Voyage.B.floors[deep]:Voyage.tiers[tier].name;
     const roll=Harbor.lootRolls(Math.floor(Math.random()*4294967296));
@@ -143,14 +143,22 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     save();beep();paint();
     const growth=r.training.raised.map(a=>crew[a.id].name+' 经验 +'+a.gain);
     if(r.training.books)growth.push('训练日志 × '+r.training.books);
+    const tkt=d.tickets||0,nextLeft=r.sweepLeft??0;
+    const costNote=r.usedTicket?'已消耗扫荡券 ×1（剩余 '+tkt+' 张）':'免费扫荡（本'+(deep?'层':'关')+'剩余 '+nextLeft+'/'+Voyage.SWEEP_FREE+' 次 · 扫荡券 ×'+tkt+'）';
+    const extraDust=[];
+    if(deep&&r.deep?.dust)extraDust.push('深渊星砂 +'+r.deep.dust);
+    if(r.bonusDust)extraDust.push('三星额外星砂 +'+r.bonusDust);
+    const canAgain=deep?Voyage.canDeepSweep(d,i,deep):Voyage.canSweep(d,i,tier);
+    const againLabel=nextLeft>0?'再扫一次 ('+nextLeft+'/'+Voyage.SWEEP_FREE+')':tkt>0?'用券再扫 (×'+tkt+')':'次数已用完';
     overlay('swept','<div class="modalhead"><h2>扫荡完成</h2>'+stars(3)+'</div>'+
       '<p class="sweptName">'+site(i)+'　·　'+mode+'　·　15 波</p>'+
-      '<div class="resultloot">重守奖励'+item('parts','+'+r.parts)+item('chips','+'+r.chips)+'</div>'+
+      '<p style="font-size:13px;color:#9ed8df;margin-top:4px">'+costNote+'</p>'+
+      '<div class="resultloot">三星收益 (130%)'+item('parts','+'+r.parts)+item('chips','+'+r.chips)+'</div>'+
       '<div class="drops">'+lootRows(r.loot)+'</div>'+locker.recap(r.chest)+
-      (deep?'<p class="goldPaid">深渊星砂 +'+r.deep.dust+'</p>':'')+
+      (extraDust.length?'<p class="goldPaid">'+extraDust.join('　·　')+'</p>':'')+
       '<p class="unlock">'+growth.join('　')+'</p>'+
       (state.ok?'':'<p>存储不可用，请在地图右上角导出进度。</p>')+
-      '<div class="dual"><button id="closeSweep">'+(deep?'返回深渊':'回到地图')+'</button><button class="primary" id="repeatSweep">'+icon('again')+'再扫一次</button></div>');
+      '<div class="dual"><button id="closeSweep">'+(deep?'返回深渊':'回到地图')+'</button><button class="primary" id="repeatSweep" '+(canAgain?'':'disabled')+'>'+icon('again')+againLabel+'</button></div>');
     fa('closeSweep',close);fa('lootToBag',()=>open(8,i));
     fa('repeatSweep',()=>sweep($('repeatSweep'),deep))
   }
@@ -182,6 +190,9 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     const reward=Voyage.first(selected),extra=Voyage.nightReward(selected,5,trial?0:tier,!trial&&d.ranks[selected]<=tier);
     const rewardText=(done?'重守 ':'首通 ')+item('parts',(done?30+selected*8:reward.parts)+extra.parts)+item('chips',(done?1:reward.chips)+extra.chips);
     const more=done?'下箱 · '+Vault.titles[Vault.focus(selected)]+Vault.slots[Vault.nextSlot(d.vault,selected)]:selected<crew.length-1?'救援 · '+crew[selected+1].name:'等级 +1　专精 +2';
+    const sweepOpen=Voyage.sweepUnlocked(d,selected,tier),sweepLeft=Voyage.sweepLeft(d,selected),tickets=d.tickets||0,canGoSweep=Voyage.canSweep(d,selected,tier);
+    const sweepLabel=sweepLeft>0?'三星扫荡 '+sweepLeft+'/'+Voyage.SWEEP_FREE:tickets>0?'用券扫荡 ×'+tickets:'扫荡已用完';
+    const sweepTip=sweepLeft>0?'三星扫荡 · 本关免费剩余 '+sweepLeft+'/'+Voyage.SWEEP_FREE+' 次，用完后消耗扫荡券（按三星收益发放，不掉券）':tickets>0?'本关免费扫荡已用完，消耗 1 张扫荡券继续扫荡（持有 '+tickets+' 张）':'本关 3 次免费扫荡已用完且暂无扫荡券，手动通关可概率掉落扫荡券';
     const mark=step===route.length?'全线通航':step+' / '+route.length+' 已守住';
     $('page').innerHTML='<div class="board">'+chapterBar()+'<div class="chart" data-ch="'+c+'" style="--hue:'+book.color+';--shift:'+((c*33)%180-30)+'deg">'+
       (c?'<canvas id="islands" width="880" height="880" aria-hidden="true"></canvas>':'')+
@@ -193,7 +204,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
       '<div class="prizes"><div>'+rewardText+'</div><span>'+more+'</span></div>'+
       (d.ranks[selected]?tierButtons(selected,false):'')+rankButton()+
       '<button id="prep" class="preflight"><span>'+d.team.map(people).join('')+(d.team.length<2?'<i>＋</i>':'')+'</span><span>'+(d.team.length?d.team.map(i=>crew[i].name).join(' · '):'选择出战队员')+'<small>'+Voyage.grades[d.quality[d.mod]].name+' · '+mods[d.mod].name+'　/　耐久 '+Voyage.maxHp(d)+'</small></span>'+icon('chev')+'</button>'+
-      '<div class="departRow">'+(Voyage.canSweep(d,selected,tier)?'<button id="sweep" title="三星扫荡 · 同难度重守奖励">'+icon('again')+'三星扫荡</button>':'')+
+      '<div class="departRow">'+(sweepOpen?'<button id="sweep" title="'+sweepTip+'"'+(!canGoSweep?' disabled style="opacity:.52;filter:saturate(.35)"':'')+'>'+icon('again')+sweepLabel+'</button>':'')+
       '<button class="primary" id="depart" '+(!unlocked?'disabled':'')+'>'+icon(!unlocked?'lock':'play')+(!unlocked?'先守住'+route[selected-1].name:done?'再次防守':'开始防守')+'</button></div>'+ 
       '<p class="conditions">'+('远征箱 · '+locker.rewardLabel(selected)+'　已开 '+d.vault.wins[selected]+' 箱')+'</p>'+(selected%5===4?'<button id="mapSeal">'+icon('crown')+Vault.J.perks[c].name+' · 印记 +1'+icon('chev')+'</button>':'')+'</section>';
     if(c)drawIslands($('islands'),c,points,book.color);

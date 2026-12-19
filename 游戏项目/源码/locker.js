@@ -119,13 +119,19 @@ function createLocker({d,icon,save,beep,toast,state,open,sanctum,mutationPreview
     return '<span class="sealPrize" style="color:'+s.color+'">'+icon(s.icon)+' '+s.name+' · 印记 +'+amt+'　'+(s.next?s.n+'/'+s.next:'满阶')+'</span>'
   }
   function recap(chest){
-    const {drop:o,q,gem:id,times}=chest;
+    const {drop:o,q,gem:id=-1,extraGem=-1,times}=chest;
     const tier=chest.eclipse?{color:'#ffad55',name:'暗金'}:grade(q);
+    const previewArt=o?gearArt(o):id>=0?gemArt(id):art(2,tier.color);
+    const gemLine=id>=0?(extraGem>=0?(extraGem===id
+      ?'<span style="color:'+color(Math.floor(id/5))+'">◆ '+L.gemName(id)+' ×2（三星额外 +1）</span>'
+      :'<span style="color:'+color(Math.floor(id/5))+'">◆ '+L.gemName(id)+' ×1</span><span style="color:'+color(Math.floor(extraGem/5))+'">◆ '+L.gemName(extraGem)+' ×1（三星额外）</span>')
+      :'<span style="color:'+color(Math.floor(id/5))+'">◆ '+L.gemName(id)+' ×1</span>')
+      :'<span style="opacity:.78">◇ 未掉落宝石（提升星级必掉宝石）</span>';
     return '<button id="lootToBag" class="chestReveal" style="--quality:'+tier.color+'">'+
-      Salvage.prize(chest.eclipse||q>=3,o?gearArt(o):gemArt(id),390)+'<span><small>远征箱 · 本关第 '+times+' 箱</small><b>'+tier.name+' · '+(o?title(o):'装备已暂存')+'</b>'+
+      Salvage.prize(chest.eclipse||q>=3,previewArt,390)+'<span><small>远征箱 · 本关第 '+times+' 箱</small><b>'+tier.name+' · '+(o?title(o):'装备已暂存')+'</b>'+
       (chest.eclipse?'<span class="specialty">'+L.eclipses[chest.school][1]+'</span>':'')+
       (o?'<span>'+L.traits(o).join('，')+'</span>'+(talent(o)?'<span class="specialty">'+talent(o)+'</span>':'')+gold(o):'')+
-      '<span style="color:'+color(Math.floor(id/5))+'">◆ '+L.gemName(id)+' ×1</span>'+sealDrop(chest.sigil)+'</span>'+icon('chev')+'</button>'
+      gemLine+sealDrop(chest.sigil)+'</span>'+icon('chev')+'</button>'
   }
   function slots(v){
     return '<div class="wornRow">'+L.slots.map((name,i)=>{
@@ -217,7 +223,7 @@ function createLocker({d,icon,save,beep,toast,state,open,sanctum,mutationPreview
     const spot=destination();
     return '<div class="farm"><small>第 '+(site+1)+' 关 · '+V.route[site].name+'　|　已开 '+times+' 箱</small>'+
       '<h3>'+icon('box')+' 下箱　'+rewardLabel(site)+'</h3>'+
-      '<p>同关每 3 箱至少史诗，第 10、20、30… 箱必出暗金。平时每箱有 0.4% 概率出现暗金。扫荡和实战共用箱数。</p>'+
+      '<p>同关每 3 箱至少史诗，第 10、20、30… 箱必出暗金。二星 0.4% / 三星 0.6% 自然出暗金，一星仅靠保底且宝石 50% 掉落；三星满血额外有 25% 概率多掉 1 颗宝石。扫荡和实战共用箱数。</p>'+
       '<div class="pity"><b>史诗 '+times%3+'/3</b><b>暗金 '+times%10+'/10</b><button id="seek">'+(school(focus)[0]+'掉落 · 第 '+(spot+1)+' 关')+'</button></div></div>'+
       '<div class="bagTools"><b>首通自选补给</b><span>可领取 '+unlocked.length+' 份</span></div>'+
       '<div class="schoolPick">'+L.family.map((k,i)=>'<button data-type="'+i+'" style="--quality:'+color(i)+'" aria-pressed="'+(focus===i)+'">'+icon(school(i)[1])+school(i)[0]+'</button>').join('')+'</div>'+

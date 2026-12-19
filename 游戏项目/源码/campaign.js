@@ -247,10 +247,11 @@ const Voyage=(()=>{
   }
   function maxHp(d){return 120+progress(d)*3+wallHP(d.up.wall)+(perk(d,'wall')?.id==='hp'?perk(d,'wall').v:0)+(d.team.includes(1)?20:0)+(d.mod===0?10+12*d.quality[0]:0)}
   // 宝箱跟随首领掉落，独立随机流，战斗结束时一次性入库。
-  function receive(d,g,box,firstClear){
+  function receive(d,g,box,firstClear,star=2){
     const cap=Math.min(mods.length-1,progress(d)-Number(firstClear)),last=box===LAST;
     const id=last&&firstClear&&g.area+1<mods.length?g.area+1:Math.floor(g.dropRandom()*(cap+1));
-    const roll=g.dropRandom(),rarity=g.hunt ? .18+.05*g.tier : .06+.03*g.tier;
+    const starMult=star===1?.7:star===3?1.35:1;
+    const roll=g.dropRandom(),rarity=Math.min(.65,(g.hunt ? .18+.05*g.tier : .06+.03*g.tier)*starMult);
     let q=roll<rarity*.18?4:roll<rarity?3:roll<rarity+.27?2:roll<.84?1:0;
     if(last)q=Math.max(q,g.hunt?2:1);
     if(last&&firstClear)q=Math.max(q,2);
@@ -260,11 +261,12 @@ const Voyage=(()=>{
     if(raised)d.quality[id]=q;
     d.dust=count(d.dust+dust);return {id,q,box,dust,raised}
   }
+  const SWEEP_FREE=3;
   const KEY='fogport.ferry.5', V4='fogport.ferry.4', PREVIOUS='fogport.ferry.3', EARLY='fogport.ferry.2', OLD='fogport.ferry.1';
   const count=(v,n=9999999)=>Number.isInteger(v)?Math.max(0,Math.min(v,n)):0;
   const first=i=>({parts:70+i*20,chips:3+i});
   function fresh(){
-    return {version:5,paths:T.fresh(),pact:P.fresh(),watch:W.fresh(),attune:A.fresh(),vault:lootKit.fresh(route.length),drill:0,spec:X.empty(),dust:0,pity:0,quality:mods.map(()=>0),hunts:route.map(()=>0),fused:[],recent:[],nights:route.map(()=>0),ranks:route.map(()=>0),tower:0,best:0,won:0,audio:true,parts:0,chips:0,team:[0],mod:0,staff:[0],found:[],
+    return {version:5,paths:T.fresh(),pact:P.fresh(),watch:W.fresh(),attune:A.fresh(),vault:lootKit.fresh(route.length),drill:0,spec:X.empty(),dust:0,pity:0,quality:mods.map(()=>0),hunts:route.map(()=>0),fused:[],recent:[],nights:route.map(()=>0),ranks:route.map(()=>0),tower:0,best:0,won:0,audio:true,parts:0,chips:0,tickets:0,sweeps:route.map(()=>0),abyssSweeps:Array(30).fill(0),team:[0],mod:0,staff:[0],found:[],
       stars:route.map(()=>0),records:route.map(()=>0),up:Object.fromEntries(Object.keys(lab).map(k=>[k,0]))}
   }
   function progress(d){let n=d.stars.findIndex(x=>!x);return n<0?route.length:n}
@@ -341,6 +343,18 @@ const Voyage=(()=>{
     d.pact=P.parse(x.version===5?x.pact:undefined,d);
     if(x.version===5)B.restore(d,x);
     if(x.version===5&&x.vault!==undefined)lootKit.J.restore(d,x.vault);
+    if(x.tickets!==undefined){
+      if(count(x.tickets)!==x.tickets)throw Error('扫荡券记录无效');
+      d.tickets=x.tickets
+    }
+    if(x.sweeps!==undefined){
+      if(!Array.isArray(x.sweeps)||x.sweeps.length!==route.length||x.sweeps.some((v,i)=>!validId(v,SWEEP_FREE)||v>0&&d.stars[i]<3))throw Error('扫荡记录无效');
+      d.sweeps=x.sweeps.slice()
+    }
+    if(x.abyssSweeps!==undefined){
+      if(!Array.isArray(x.abyssSweeps)||x.abyssSweeps.length!==30||x.abyssSweeps.some((v,j)=>!validId(v,SWEEP_FREE)||v>0&&B.stars(d,Math.floor(j/3),j%3+1)<3))throw Error('深渊扫荡记录无效');
+      d.abyssSweeps=x.abyssSweeps.slice()
+    }
     d.found=[...new Set(x.found.filter(k=>typeof k==='string'&&Object.hasOwn(evolutions,k)))];return d
   }
   function improve(d,key){
@@ -369,7 +383,16 @@ const Voyage=(()=>{
   }
   function settle(d,g){
     if(g.floor&&(!B.allowed(d,g.area,g.floor)||g.tier!==2||g.hunt||g.event||g.trial||g.chapter!==Math.floor(g.area/5)))return null;
-    if(g.event)return P.settle(d,g,W.settle(d,g,lootKit));
+    if(g.event){
+      const res=P.settle(d,g,W.settle(d,g,lootKit));
+      if(res&&g.event==='king'&&g.status==='won'){
+        const star=1+Number(g.hp>=g.max*.5)+Number(g.hp>=g.max);
+        res.stars=star;
+        res.ticketDrop=g.dropRandom()<([.10,.20,.32][star-1]||.20)?1:0;
+        if(res.ticketDrop)d.tickets=count((d.tickets||0)+1);
+      }
+      return res
+    }
     const i=g.area,won=g.status==='won',hunt=g.hunt;
     if(g.settled||(!won&&g.status!=='lost')||!allowed(d,i,hunt,g.tier))return null;
     if(won&&g.floor&&(g.kingPhase!==3||!g.boxes||g.boxes.join()!=='5,10,15'))return null;
@@ -377,30 +400,58 @@ const Voyage=(()=>{
     g.settled=true;
     return award(d,g)
   }
-  // 扫荡和手动重守共用一个掉落入口，首胜、保底、仓库溢出都由同一套规则处理。
-  function canSweep(d,i,tier){
+  // 扫荡和手动重守共用一个掉落入口，每关与深渊每层限 3 次免费扫荡，用完后消耗扫荡券。
+  const sweepLeft=(d,i)=>Math.max(0,SWEEP_FREE-(d.sweeps?.[i]||0));
+  const deepSweepLeft=(d,c,f)=>Math.max(0,SWEEP_FREE-(d.abyssSweeps?.[3*c+f-1]||0));
+  function sweepUnlocked(d,i,tier){
     return allowed(d,i,false,tier)&&d.stars[i]===3&&d.ranks[i]>tier
+  }
+  function canSweep(d,i,tier){
+    return sweepUnlocked(d,i,tier)&&(sweepLeft(d,i)>0||(d.tickets||0)>0)
+  }
+  function deepSweepUnlocked(d,i,f){
+    return B.allowed(d,i,f)&&B.stars(d,Math.floor(i/5),f)===3
+  }
+  function canDeepSweep(d,i,f){
+    return deepSweepUnlocked(d,i,f)&&(deepSweepLeft(d,Math.floor(i/5),f)>0||(d.tickets||0)>0)
   }
   function sweep(d,i,tier,draws){
     if(!canSweep(d,i,tier))return null;
-    return award(d,{...draws,status:'won',area:i,tier,hunt:false,boxes:[DAY,LAST],wonWaves:LAST,
-      evos:new Set(),links:new Set(),kills:0,sweep:true})
+    if(!d.sweeps)d.sweeps=route.map(()=>0);
+    let usedTicket=false;
+    if(sweepLeft(d,i)>0)d.sweeps[i]++;
+    else{d.tickets--;usedTicket=true}
+    const res=award(d,{...draws,status:'won',area:i,tier,hunt:false,boxes:[DAY,LAST],wonWaves:LAST,
+      evos:new Set(),links:new Set(),kills:0,sweep:true});
+    if(res){res.usedTicket=usedTicket;res.sweepLeft=sweepLeft(d,i)}
+    return res
   }
   function deepSweep(d,i,f,draws){
     const chapter=Math.floor(i/5);
-    if(!B.allowed(d,i,f)||B.stars(d,chapter,f)!==3)return null;
-    return award(d,{...draws,status:'won',area:i,tier:2,hunt:false,boxes:[5,DAY,LAST],wonWaves:LAST,
-      evos:new Set(),links:new Set(),kills:0,sweep:true,floor:f,chapter})
+    if(!canDeepSweep(d,i,f))return null;
+    if(!d.abyssSweeps)d.abyssSweeps=Array(30).fill(0);
+    let usedTicket=false;
+    if(deepSweepLeft(d,chapter,f)>0)d.abyssSweeps[3*chapter+f-1]++;
+    else{d.tickets--;usedTicket=true}
+    const res=award(d,{...draws,status:'won',area:i,tier:2,hunt:false,boxes:[5,DAY,LAST],wonWaves:LAST,
+      evos:new Set(),links:new Set(),kills:0,sweep:true,floor:f,chapter});
+    if(res){res.usedTicket=usedTicket;res.sweepLeft=deepSweepLeft(d,chapter,f)}
+    return res
   }
   function award(d,g){
     const i=g.area,won=g.status==='won',hunt=g.hunt;
-    const stars=g.sweep?3:won&&!hunt?1+Number(g.hp>=g.max*.5)+Number(!!g.evos.size):0;
+    const gradeStar=g.sweep?3:won?1+Number(g.hp>=g.max*.5)+Number(g.hp>=g.max):0;
+    const stars=hunt?0:gradeStar;
     const initial=won&&!hunt&&!d.stars[i],gain=g.floor?0:Math.max(0,stars-d.stars[i]);
     const ranks=hunt?d.hunts:d.ranks,firstTier=won&&ranks[i]<=g.tier;
     const base=initial?first(i).parts:30+8*i;
     const reward=nightReward(i,5,g.tier,firstTier);
-    const parts=won?base+reward.parts+(hunt?50:0):Math.min(65,Math.floor(g.kills/5));
-    const chips=won?(initial?first(i).chips:1)+gain+reward.chips+(hunt?2:0):Number(g.wonWaves>=DAY);
+    const rate=gradeStar===1?.7:gradeStar===3?1.3:1;
+    const effRate=initial&&gradeStar===1?1:rate;
+    const rawParts=won?base+reward.parts+(hunt?50:0):Math.min(65,Math.floor(g.kills/5));
+    const rawChips=won?(initial?first(i).chips:1)+gain+reward.chips+(hunt?2:0):Number(g.wonWaves>=DAY);
+    const parts=won?Math.round(rawParts*effRate):rawParts;
+    const chips=won?Math.max(1,Math.round(rawChips*effRate))+(gradeStar===3?1:0):rawChips;
     if(won)ranks[i]=Math.max(ranks[i],g.tier+1);
     if(!hunt){
       if(!g.floor)d.stars[i]=Math.max(d.stars[i],stars);
@@ -411,15 +462,28 @@ const Voyage=(()=>{
     d.parts=count(d.parts+parts);d.chips=count(d.chips+chips);
     for(const id of g.evos)if(!d.found.includes(id))d.found.push(id);
     for(const id of g.links)if(!d.fused.includes(id))d.fused.push(id);
-    const loot=g.boxes.map(box=>receive(d,g,box,initial));
+    const loot=g.boxes.map(box=>receive(d,g,box,initial,gradeStar||2));
     d.recent=loot.concat(d.recent).slice(0,6);
     if(won)W.credit(d);
-    const chest=won?lootKit.award(d,g):null;
+    const chest=won?lootKit.award(d,g,gradeStar):null;
     const trialDust=g.trial&&won?6:0;
     if(trialDust)d.dust=count(d.dust+trialDust);
+    let bonusDust=0;
+    if(won){
+      const dr=g.dropRandom();
+      if(gradeStar===2&&dr<.2)bonusDust=1+Math.floor(g.dropRandom()*2);
+      else if(gradeStar===3&&dr<.45)bonusDust=2+Math.floor(g.dropRandom()*3);
+      if(bonusDust)d.dust=count(d.dust+bonusDust);
+    }
+    let ticketDrop=0;
+    if(won&&!g.sweep){
+      const hard=g.tier>0||g.hunt||g.trial||!!g.floor;
+      const chance=(hard?[.10,.20,.32]:[.05,.12,.22])[gradeStar-1]||0;
+      if(g.dropRandom()<chance){ticketDrop=1;d.tickets=count((d.tickets||0)+1)}
+    }
     const deep=won&&g.floor?B.reward(d,g,stars):null;
-    return P.settle(d,g,{parts,chips,stars,initial,gain,firstTier,loot,chest,trialDust,...(deep?{deep}:{})})
+    return P.settle(d,g,{parts,chips,stars,gradeStar,rate:effRate,initial,gain,firstTier,loot,chest,trialDust,bonusDust,ticketDrop,...(deep?{deep}:{})})
   }
-  return {X,A,W,P,T,B,deepSweep,canSweep,sweep,lootKit,V4,EARLY,grades,commands,fusions,gearInfo,forge,lead,hunts,allowed,maxHp,tiers,nightReward,DAY,LAST,PREVIOUS,towers,setTower,towerStats,slowRate,echoCut,powerAmp,aimAmp,tuning,route,crew,mods,lab,evolutions,KEY,OLD,progress,first,fresh,migrate,parse,settle,improve,recruit,deploy,equip};
+  return {X,A,W,P,T,B,SWEEP_FREE,sweepLeft,deepSweepLeft,sweepUnlocked,deepSweepUnlocked,canDeepSweep,deepSweep,canSweep,sweep,lootKit,V4,EARLY,grades,commands,fusions,gearInfo,forge,lead,hunts,allowed,maxHp,tiers,nightReward,DAY,LAST,PREVIOUS,towers,setTower,towerStats,slowRate,echoCut,powerAmp,aimAmp,tuning,route,crew,mods,lab,evolutions,KEY,OLD,progress,first,fresh,migrate,parse,settle,improve,recruit,deploy,equip};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Voyage;

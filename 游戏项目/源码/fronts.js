@@ -79,7 +79,7 @@ function band(g,f,dt){
    for(const a of f.mates)heal(g,a,.33);
    g.emit('aura',{z,r:174})
  }else if(k===3&&f.embers<2){
-   const a=f.mates[0];f.embers++;ember(g,a,a.x,1.05,Math.round((8+g.tier*3+Math.floor(g.chapter*1.2))*1.5));g.emit('cinder',{z:a})
+   const a=f.mates[0];f.embers++;ember(g,a,a.x,1.05,8+g.tier*3+Math.floor(g.chapter*1.2));g.emit('cinder',{z:a})
  }
  f.pulse=k===3?2.4:1.6
 }
@@ -87,7 +87,7 @@ function effect(g,k){
  const b=g.boss;
  if(k===0||k===1)for(const z of g.active())z[k===0?'rushUntil':'armorUntil']=g.clock+4.5;
  if(k===2)for(const z of g.active())heal(g,z,z===b?.14:.55);
- if(k===3)for(let i=0;i<3;i++)ember(g,b,105+i*135,.86+i*.27,Math.round((9+3*g.tier+Math.floor(g.chapter*1.5))*1.5));
+ if(k===3)for(let i=0;i<3;i++)ember(g,b,105+i*135,.86+i*.27,9+3*g.tier+Math.floor(g.chapter*1.5));
  if(k===4)g.spawnGroup('rsr');
  g.emit('edict',{z:b,k})
 }
