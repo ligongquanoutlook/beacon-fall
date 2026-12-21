@@ -133,6 +133,116 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     const a=X.growth(d);
     return '<div class="rankPair"><button class="rankLink" id="train"><span>'+icon('crown')+' Lv.'+a.level+' <b>基础攻击 '+a.attack+'</b></span><strong>'+(a.free?'专精点 '+a.free:'成长训练')+icon('chev')+'</strong></button><button id="vaultOpen" class="showGear">'+icon('box')+'装备宝石'+(Vault.claimable(d).length?'<u></u>':'')+'</button><button id="quickPlans" class="showGear">预设</button></div>'
   }
+  function tacticsBox(){
+    const K=Voyage.K,cfg=d.tactics||K.fresh(),focused=K.isDirected(cfg);
+    const pills=(attr,active,other)=>K.schools.map(k=>{
+      const m=K.meta[k];
+      return '<button type="button" class="tacPill'+(k===other?' paired':'')+'" style="--hue:'+m.color+'" data-'+attr+'="'+k+'" aria-pressed="'+(k===active)+'" title="'+m.skill+' · '+m.role+'">'+icon(m.icon)+'<span>'+m.name+'</span></button>'
+    }).join('');
+    const pBranch=Harbor.R.name(d,cfg.primary),sBranch=Harbor.R.name(d,cfg.secondary);
+    return '<div class="tacticsBox'+(focused?' focused':' free')+'"><div class="tacticsHead"><b>'+icon('burst')+'战术核心</b><div class="tacticsModes"><button type="button" data-tmode="focused" aria-pressed="'+focused+'">定向构筑</button><button type="button" data-tmode="free" aria-pressed="'+(!focused)+'">自由模式</button></div></div>'+
+      (focused?'<div class="tacticsRow"><span>主系</span><div>'+pills('tprimary',cfg.primary,cfg.secondary)+'</div></div><div class="tacticsRow"><span>辅系</span><div>'+pills('tsecondary',cfg.secondary,cfg.primary)+'</div></div><div class="tacticsSyn"><strong>'+K.synergy(cfg.primary,cfg.secondary)+'</strong><small>局内仅出主辅两系 + 4 项通用 · 锁定分支：'+pBranch+' / '+sBranch+'</small></div>':
+      '<p class="tacticsFree">六系全开自由抽卡（第 3 关起关闭保姆硬推，第 5 / 10 / 11 波触发战地抉择）。</p>')+'</div>'
+  }
+  function bindTactics(rerender){
+    $('page').querySelectorAll('[data-tmode]').forEach(b=>b.onclick=()=>{
+      if(Voyage.setTactics(d,{mode:b.dataset.tmode})){
+        beep();save();rerender();
+        toast(d.tactics.mode==='focused'?'已切换定向构筑：局内仅出主辅两系与通用强化':'已切换自由模式：六系全开自由抽卡')
+      }
+    });
+    $('page').querySelectorAll('[data-tprimary]').forEach(b=>b.onclick=()=>{
+      if(Voyage.setTactics(d,{primary:b.dataset.tprimary})){beep();save();rerender()}
+    });
+    $('page').querySelectorAll('[data-tsecondary]').forEach(b=>b.onclick=()=>{
+      if(Voyage.setTactics(d,{secondary:b.dataset.tsecondary})){beep();save();rerender()}
+    });
+  }
+  function contractBar(ctx={}){
+    const C=Voyage.C,plan=Voyage.contractPlan(d,ctx);
+    if(plan.locked){
+      return '<div class="contractBar locked"><i>'+icon('lock')+'</i><div><b>潮汐契约 · 尚未解锁</b><small>守住第 5 关「北岬灯塔」后开启自选高难条款（前线/回潮有效 · 六系独立潮位）</small></div></div>'
+    }
+    const c=d.contracts||C.fresh(),rawLv=plan.rawLevel,effLv=plan.effectiveLevel,rew=plan.reward;
+    if(plan.dormant){
+      return '<button type="button" id="openContracts" class="contractBar locked"><i>'+icon('lock')+'</i><div><b>潮汐契约 · 本关休眠'+(rawLv?'（已选 '+rawLv+' 潮位）':'')+'</b><small>'+plan.reason+'</small></div><span>查看'+icon('chev')+'</span></button>'
+    }
+    const title=rawLv?(plan.capped?'已选 '+rawLv+'（本难度认定 '+effLv+' / '+plan.cap+' 潮位）':'当前 '+effLv+' / '+C.MAX_LEVEL+' 潮位'):'未启用（'+plan.tierLabel+'）';
+    const sub=rawLv?'资源 '+Math.round(rew.resourceRate*100)+'% · 保底三星掉落 · 契约星砂 +'+rew.dustBonus+' · '+plan.tierLabel:'历史最高 '+c.best+' 潮位 · 六系总潮位 '+C.totalScore(c)+' / '+C.MAX_LEVEL*6;
+    return '<button type="button" id="openContracts" class="contractBar'+(rawLv?' active':'')+'"><i>'+icon(rawLv?'crown':'skull')+'</i><div><b>潮汐契约 · '+title+'</b><small>'+sub+'</small></div><span>'+(rawLv?'调整':'配置')+icon('chev')+'</span></button>'
+  }
+  function openContracts(rerender,ctx={}){
+    const C=Voyage.C,K=Voyage.K;
+    if(!C.unlocked(d))return;
+    const drawModal=(keepTop=0)=>{
+      const c=d.contracts||C.fresh(),plan=Voyage.contractPlan(d,ctx),rawLv=plan.rawLevel,effLv=plan.effectiveLevel,rew=plan.reward;
+      const focusSchool=K.isDirected(d.tactics)?d.tactics.primary:'';
+      const presets=C.PRESETS.map((p,i)=>
+        '<button type="button" data-cpreset="'+i+'" aria-pressed="'+(p.ids.length===c.active.length&&p.ids.every(id=>c.active.includes(id)))+'">'+p.name+' <b>'+p.level+'</b></button>'
+      ).join('')+'<button type="button" id="clearContracts" '+(!rawLv?'disabled':'')+'>清零 <b>0</b></button>';
+      const hall=C.schools.map(k=>{
+        const m=K.meta[k],best=c.bySchool?.[k]||0;
+        return '<div class="schoolTide'+(k===focusSchool?' cur':'')+(best?' lit':'')+'" style="--hue:'+m.color+'"><i>'+icon(m.icon)+'</i><span>'+m.name+'</span><b>'+best+'<small>/'+C.MAX_LEVEL+'</small></b></div>'
+      }).join('');
+      const groups=C.GROUPS.map(grp=>{
+        const cards=C.CLAUSES.filter(cl=>cl.group===grp).map(cl=>{
+          const on=c.active.includes(cl.id);
+          return '<button type="button" class="clauseBtn" data-clause="'+cl.id+'" aria-pressed="'+on+'" style="--cc:'+cl.color+'"><i>'+icon(cl.icon)+'</i><div><strong>'+cl.name+'<b>+'+cl.level+' 潮位</b></strong><small>'+cl.desc+'</small></div></button>'
+        }).join('');
+        return '<div class="clauseGroup"><h3>'+grp+'条款</h3><div class="clauseGrid">'+cards+'</div></div>'
+      }).join('');
+      const leftHead=plan.dormant?'当前战区（休眠）':plan.capped?'本难度认定潮位（已选 '+rawLv+'）':'当前出战潮位';
+      const leftVal=plan.dormant?'0 <em>/ '+C.MAX_LEVEL+'</em>':effLv+' <em>/ '+(plan.cap||C.MAX_LEVEL)+'</em>';
+      const capHint=plan.capped?'<p class="contractLead">当前模式「<strong>'+plan.tierLabel+'</strong>」：超出条款仍会生效，但结算与流派纪录按 <strong>'+effLv+' 潮位</strong>认定；前往极夜 / 首领怒涛 / 世界首领 / 深渊可认定满额 20 潮位。</p>':'';
+      const summary=plan.dormant
+        ?'<p class="contractLead"><strong>'+plan.reason+'</strong>。可在此提前调整条款，切回前线战区或回潮试炼后自动生效。</p>'
+        :effLv
+        ?'<div class="contractYield"><span>资源倍率 <b>'+Math.round(rew.resourceRate*100)+'%</b></span><span>掉落档位 <b>保底三星</b></span><span>契约星砂 <b>+'+rew.dustBonus+'</b></span><span>扫荡券率 <b>+'+Math.round(rew.ticketBonus*100)+'%</b></span></div>'+capHint
+        :'<p class="contractLead">勾选高难条款叠加潮位（前线 5 关内或回潮试炼生效，无尽/试演不启用）。认定上限：<strong>红潮 8 · 怒涛/回潮/首领红潮 14 · 极夜/首领怒涛/世界首领/深渊 20</strong>。带约通关与满血三星解耦，六系每突破 1 级新潮位额外奖励 +3 星砂。</p>';
+      const doneText=plan.dormant?'保存配置并返回（本关休眠）':effLv?'以 '+effLv+' 潮位准备出战':'无契约返回出战';
+      overlay('contractsPanel',
+        '<div class="modalhead"><h2 id="sheetTitle">潮汐契约</h2><button id="dismiss" aria-label="关闭" class="icon-btn">'+icon('close')+'</button></div>'+
+        '<div class="contractBanner"><div><small>'+leftHead+'</small><strong>'+leftVal+'</strong></div><div><small>历史最高 · 六系总潮位</small><strong>'+c.best+' <em>· '+C.totalScore(c)+' / '+C.MAX_LEVEL*6+'</em></strong></div></div>'+
+        summary+
+        '<div class="contractPresets">'+presets+'</div>'+
+        '<div class="contractHall"><div class="hallHead"><b>六系独立最高潮位</b><small>契约通关 '+c.clears+' 次 · 突破新潮位每级 +3 星砂</small></div><div class="schoolTideGrid">'+hall+'</div></div>'+
+        groups+
+        '<div class="panelactions"><button id="doneContracts" class="primary">'+icon('check')+doneText+'</button></div>');
+      if(keepTop)$('panel').scrollTop=keepTop;
+      const done=()=>{close();rerender()};
+      fa('dismiss',done);fa('doneContracts',done);
+      fa('clearContracts',()=>{
+        const y=$('panel').scrollTop;
+        if(Voyage.clearContract(d)){beep();save();drawModal(y)}
+      });
+      $('panel').querySelectorAll('[data-cpreset]').forEach(b=>b.onclick=()=>{
+        const p=C.PRESETS[+b.dataset.cpreset],y=$('panel').scrollTop;
+        if(p&&Voyage.presetContract(d,p.ids)){beep();save();drawModal(y)}
+      });
+      $('panel').querySelectorAll('[data-clause]').forEach(b=>b.onclick=()=>{
+        const y=$('panel').scrollTop;
+        if(Voyage.toggleContract(d,b.dataset.clause)){beep();save();drawModal(y)}
+      })
+    };
+    beep();drawModal(0)
+  }
+  function bindContract(rerender,ctx={}){
+    fa('openContracts',()=>openContracts(rerender,ctx))
+  }
+  function smeltCard(kind){
+    const info=Voyage.smeltInfo(d,kind);
+    if(!info)return '';
+    const unit=kind==='parts'?'零件':'芯片';
+    if(!info.unlocked){
+      return '<section class="smeltCard locked"><div class="smeltHead"><b>'+icon('dust')+info.name+'</b><span>满级进度 '+info.done+' / '+info.total+'</span></div><p>本页全部设施升至 20 级后解锁，可将溢出'+unit+'按 <strong>'+info.cost+' '+unit+' → '+info.dust+' 星砂</strong> 熔炼回收。</p></section>'
+    }
+    const maxDust=info.maxTimes*info.dust,curDust=d.dust||0;
+    return '<section class="smeltCard ready"><div class="smeltHead"><b>'+icon('dust')+info.name+'</b><span>'+item(info.currency,info.cost)+' → '+item('dust',info.dust)+'</span></div>'+
+      '<p>全部设施已满 20 级 · 当前持有 '+info.have+' '+unit+'（最多可熔炼 <strong>'+info.maxTimes+' 次</strong>，共得 '+maxDust+' 星砂）</p>'+
+      '<div class="smeltBtns"><button type="button" data-smelt="'+kind+'" data-times="1" '+(info.maxTimes<1||curDust+info.dust>9999999?'disabled':'')+'>熔炼 ×1 <small>+'+info.dust+' 星砂</small></button>'+
+      '<button type="button" data-smelt="'+kind+'" data-times="5" '+(info.maxTimes<5||curDust+info.dust*5>9999999?'disabled':'')+'>熔炼 ×5 <small>+'+(info.dust*5)+' 星砂</small></button>'+
+      '<button type="button" class="primary" data-smelt="'+kind+'" data-times="'+Math.max(1,info.maxTimes)+'" '+(info.maxTimes<1||curDust+maxDust>9999999?'disabled':'')+'>全部熔炼 <small>+'+maxDust+' 星砂</small></button></div></section>'
+  }
   function sweep(btn,deep=0){
     if(!btn.isConnected||btn.disabled||(deep?!Voyage.canDeepSweep(d,selected,deep):!Voyage.canSweep(d,selected,tier)))return;
     btn.disabled=true;
@@ -183,7 +293,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     }).join('');
     const trial=tier===3,target=trial?Math.max(step-1,selected):selected;
     const mode=trial?'回潮试炼':Voyage.tiers[tier].name;
-    const health=Harbor.health('w',1,selected,target,trial?Voyage.T.trialScale(false):Voyage.T.firstScale(tier,false,false));
+    const health=Harbor.health('w',1,selected,target,trial?Voyage.T.trialScale(false):Voyage.T.firstScale(tier,false,false),trial?0:tier,trial);
     const forecast=Harbor.F.plan(selected,m,tier,trial);
     const threats=[forecast.a,forecast.b].map(n=>Harbor.F.types[n].tag+'弱'+Harbor.F.glyph(n)).join(' · ');
     const info=trial?'生命参照第 '+(target+1)+' 关 · 每波精英 · 胜利星砂 +6':tier?Voyage.tiers[tier].tip:m.tactic;
@@ -194,16 +304,18 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     const sweepLabel=sweepLeft>0?'三星扫荡 '+sweepLeft+'/'+Voyage.SWEEP_FREE:tickets>0?'用券扫荡 ×'+tickets:'扫荡已用完';
     const sweepTip=sweepLeft>0?'三星扫荡 · 本关免费剩余 '+sweepLeft+'/'+Voyage.SWEEP_FREE+' 次，用完后消耗扫荡券（按三星收益发放，不掉券）':tickets>0?'本关免费扫荡已用完，消耗 1 张扫荡券继续扫荡（持有 '+tickets+' 张）':'本关 3 次免费扫荡已用完且暂无扫荡券，手动通关可概率掉落扫荡券';
     const mark=step===route.length?'全线通航':step+' / '+route.length+' 已守住';
+    const mapContractCtx={area:selected,tier:trial?0:tier,trial};
     $('page').innerHTML='<div class="board">'+chapterBar()+'<div class="chart" data-ch="'+c+'" style="--hue:'+book.color+';--shift:'+((c*33)%180-30)+'deg">'+
       (c?'<canvas id="islands" width="880" height="880" aria-hidden="true"></canvas>':'')+
       '<svg class="routes" viewBox="0 0 100 100" fill="none" stroke-width=".52" stroke-dasharray="1.3 1.4" stroke-linecap="round">'+links+'</svg>'+marker+
       '<div class="mobHP" title="第一波普通潮行者的生命">'+icon('plus')+'首波小兵 '+health+'</div><div class="mapBadge">'+icon('beacon')+mark+'</div><div class="mapStar">'+icon('star')+d.stars.reduce((a,b)=>a+b,0)+' / '+route.length*3+'</div></div></div>'+
       '<section class="brief"><div class="sectiontag"><span>第 '+num(selected)+' 关　/　'+m.place+'</span>'+stars(done)+'</div>'+
-      '<h2>'+m.name+'<span class="record">'+icon('moon')+'15 波 · '+mode+(!done&&d.nights[selected]?' · 已守 '+(10+d.nights[selected])+' 波':'')+'</span></h2><p class="mission">'+m.order+'</p><div class="climateStrip" style="--sky:'+Harbor.R.climate(c).color+'">'+icon(Harbor.R.climate(c).icon)+Harbor.R.climate(c).name+' · '+Harbor.R.climate(c).label+' +35% / '+Harbor.R.climate(c).weakLabel+' −40%<span>'+Harbor.R.shell(selected).name+' · 弱'+Harbor.R.shell(selected).weak+'</span></div>'+
+      '<h2>'+m.name+'<span class="record">'+icon('moon')+'15 波 · '+mode+(!done&&d.nights[selected]?' · 已守 '+(10+d.nights[selected])+' 波':'')+'</span></h2><p class="mission">'+m.order+'</p><div class="climateStrip" style="--sky:'+Harbor.R.climate(c).color+'">'+icon(Harbor.R.climate(c).icon)+Harbor.R.climate(c).name+' · '+Harbor.R.climate(c).label+' +35% / '+Harbor.R.climate(c).weakLabel+' −25%<span>'+Harbor.R.shell(selected).name+' · 弱'+Harbor.R.shell(selected).weak+'</span></div>'+
       '<button id="forecast" class="bossbrief" title="'+info+'"><canvas width="148" height="148" id="foe"></canvas><div><strong>'+m.boss+' · '+m.final+'</strong><p>'+(tier?info:threats)+'</p></div><span>敌情'+icon('chev')+'</span></button>'+
       '<div class="prizes"><div>'+rewardText+'</div><span>'+more+'</span></div>'+
       (d.ranks[selected]?tierButtons(selected,false):'')+rankButton()+
       '<button id="prep" class="preflight"><span>'+d.team.map(people).join('')+(d.team.length<2?'<i>＋</i>':'')+'</span><span>'+(d.team.length?d.team.map(i=>crew[i].name).join(' · '):'选择出战队员')+'<small>'+Voyage.grades[d.quality[d.mod]].name+' · '+mods[d.mod].name+'　/　耐久 '+Voyage.maxHp(d)+'</small></span>'+icon('chev')+'</button>'+
+      tacticsBox()+contractBar(mapContractCtx)+
       '<div class="departRow">'+(sweepOpen?'<button id="sweep" title="'+sweepTip+'"'+(!canGoSweep?' disabled style="opacity:.52;filter:saturate(.35)"':'')+'>'+icon('again')+sweepLabel+'</button>':'')+
       '<button class="primary" id="depart" '+(!unlocked?'disabled':'')+'>'+icon(!unlocked?'lock':'play')+(!unlocked?'先守住'+route[selected-1].name:done?'再次防守':'开始防守')+'</button></div>'+ 
       '<p class="conditions">'+('远征箱 · '+locker.rewardLabel(selected)+'　已开 '+d.vault.wins[selected]+' 箱')+'</p>'+(selected%5===4?'<button id="mapSeal">'+icon('crown')+Vault.J.perks[c].name+' · 印记 +1'+icon('chev')+'</button>':'')+'</section>';
@@ -211,7 +323,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     HarborArt.portrait($('foe'),'b',selected);
     $('page').querySelectorAll('.pin').forEach(b=>b.onclick=()=>{$('toast').hidden=true;selected=+b.dataset.zone;tier=0;map();beep();if(selected>step)toast('守住'+route[selected-1].name+'后开放')});
     fa('quickPlans',()=>forge.show('plans',selected));fa('mapSeal',()=>forge.show('seals',selected,c));fa('forecast',()=>frontPreview(selected,tier,false));fa('sweep',()=>sweep($('sweep')));
-    chapterEvents();tiers(map);fa('train',()=>open(6));fa('vaultOpen',()=>open(7));fa('prep',()=>open(1));fa('depart',()=>{if(unlocked)start(selected,false,trial?0:tier,'',trial)})
+    chapterEvents();tiers(map);bindTactics(map);bindContract(map,mapContractCtx);fa('train',()=>open(6));fa('vaultOpen',()=>open(7));fa('prep',()=>open(1));fa('depart',()=>{if(unlocked)start(selected,false,trial?0:tier,'',trial)})
   }
   function commit(msg){beep();save();paint();toast(state.ok?msg:'浏览器存储不可用，请导出进度。')}
   function peoplePage(){
@@ -222,6 +334,10 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     $('page').querySelectorAll('[data-mate]').forEach(b=>b.onclick=()=>{partner=+b.dataset.mate;peoplePage();beep()});
     $('page').querySelectorAll('[data-teach]').forEach(b=>b.onclick=()=>{
       const msg=Voyage.P.train(d,who,b.dataset.teach);if(msg)commit(msg)
+    });
+    $('page').querySelectorAll('[data-smelt-book]').forEach(b=>b.onclick=()=>{
+      const y=$('page').scrollTop,res=Voyage.smeltBooks(d,+b.dataset.smeltBook||1);
+      if(res){commit('日志熔炼完成 · 消耗 '+res.spent+' 本 → 星砂 +'+res.dust);$('page').scrollTop=y}
     });
     fa('peekDuo',()=>duetPreview(who,partner,chapter()));
     fa('makeDuo',()=>{
@@ -259,10 +375,11 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
   }
   function upgrades(keys){
     return keys.map(k=>{
-      const a=lab[k],v=d.up[k],max=a.cost.length,full=v>=max,no=full||d[a.currency]<a.cost[v];
+      const a=lab[k],v=d.up[k],max=a.cost.length,full=v>=max,postLocked=k==='post'&&!Voyage.postUnlocked(d),no=postLocked||full||d[a.currency]<a.cost[v];
       const bars=Array.from({length:max},(_,i)=>'<u class="'+(i<v?'on':'')+'"></u>').join('');
-      const detail='<p>'+a.desc+' · '+a.stat(v)+(full?'':' <strong>→ '+a.stat(v+1)+'</strong>')+'</p>';
-      return '<section class="facilityCard"><div class="facility"><i>'+icon(a.icon)+'</i><div><h3>'+a.name+' <small>Lv.'+v+' / '+max+'</small></h3><div class="pips">'+bars+'</div>'+detail+'</div><button data-buy="'+k+'" '+(no?'disabled':'')+'>'+cost(k)+(!full?'<small>'+(no?'不足':'升级')+'</small>':'')+'</button></div>'+tuner(k)+'</section>'
+      const detail=postLocked?'<p>守住第 10 关或获得任意史诗装备后解锁（轻量辅助控场与破阵）</p>':'<p>'+a.desc+' · '+a.stat(v)+(full?'':' <strong>→ '+a.stat(v+1)+'</strong>')+'</p>';
+      const btnText=postLocked?icon('lock')+'待解锁':cost(k)+(!full?'<small>'+(no?'不足':'升级')+'</small>':'');
+      return '<section class="facilityCard"><div class="facility"><i>'+icon(a.icon)+'</i><div><h3>'+a.name+' <small>Lv.'+v+' / '+max+'</small></h3><div class="pips">'+bars+'</div>'+detail+'</div><button data-buy="'+k+'" '+(no?'disabled':'')+'>'+btnText+'</button></div>'+tuner(k)+'</section>'
     }).join('')
   }
   function trades(){
@@ -272,10 +389,15 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     });
     $('page').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.buy,y=$('page').scrollTop;if(Voyage.improve(d,k)){commit(lab[k].name+'升至 '+d.up[k]+' 级');$('page').scrollTop=y}
+    });
+    $('page').querySelectorAll('[data-smelt]').forEach(b=>b.onclick=()=>{
+      const kind=b.dataset.smelt,times=+b.dataset.times||1,y=$('page').scrollTop;
+      const res=Voyage.smelt(d,kind,times);
+      if(res){commit('军需熔炼完成 · 消耗 '+res.spent+(kind==='parts'?' 零件':' 芯片')+' → 星砂 +'+res.dust);$('page').scrollTop=y}
     })
   }
   function fort(){
-    const mock=new Harbor.Game(37,false,0,d);
+    const mock=new Harbor.Game(37,false,0,d,{preview:true});
     const active=Voyage.towers[d.tower];
     const sockets=Voyage.towers.map((t,i)=>{
       const locked=d.up.post<t.at;
@@ -284,8 +406,8 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     $('page').innerHTML='<div class="workshop"><div class="heading"><h2>防线工坊</h2><span>耐久 '+mock.max+'</span></div>'+
       '<button id="towerTrial" class="trialLink">'+icon('play')+' 双塔试演 · 左 '+(crew[d.team[0]]?.name||'空位')+' / 右 '+(crew[d.team[1]]?.name||'空位')+'</button>'+
       '<canvas id="rampart" width="960" height="376"></canvas><div class="sockets">'+sockets+'</div>'+
-      '<p class="coreintro">'+(d.up.post?active.name+'塔芯 · '+active.desc:'建造脉冲塔后可装配塔芯，达到 3 级和 5 级解锁新塔芯。')+'</p>'+
-      '<div class="facilities">'+upgrades(['post','wall','strip'])+'</div></div>';
+      '<p class="coreintro">'+(!Voyage.postUnlocked(d)?'守住第 10 关或获得任意史诗装备后解锁脉冲塔（轻量辅助控场与破阵），建成后可装配塔芯。':d.up.post?active.name+'塔芯 · '+active.desc:'建造脉冲塔后可装配塔芯，达到 3 级和 5 级解锁新塔芯。')+'</p>'+
+      '<div class="facilities">'+upgrades(['post','wall','strip'])+'</div>'+smeltCard('parts')+'</div>';
     fa('towerTrial',()=>formationPreview(d.team[0]??0,chapter()));
     HarborArt.fort($('rampart'),mock);trades();
     $('page').querySelectorAll('[data-core]').forEach((b,i)=>b.onclick=()=>{
@@ -324,35 +446,40 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
       }
     });
     if(operation==='abyss'){
+      const deepCtx={area:chapter()*5+4,tier:2,floor};
       openTrench({d,c:chapter(),f:floor,tabs,icon,stars,open,show:mutationPreview,
+        extra:tacticsBox()+contractBar(deepCtx),
         select:(c,n)=>{selected=5*c+4;floor=n;beep();challenge()},
         go:(i,n)=>start(i,false,2,'',false,n),
         unlock:i=>{open(0,i);tier=Math.min(2,d.ranks[i]);map()},
         wear:c=>{if(Voyage.B.equip(d,c))commit(d.vault.keepsake===c?'已佩戴'+Voyage.B.relics[c].name:'已卸下遗珍')},
         sweep:b=>sweep(b,floor)});
-      attach();return
+      attach();bindTactics(challenge);bindContract(challenge,deepCtx);return
     }
     if(operation!=='hunt'){
-      const c=chapter(),area=c*5+4;
-      $('page').innerHTML='<div class="huntlist frontierList">'+tabs+eventList(d,icon,c,operation)+'</div>'+eventCard(d,icon,c,operation);
+      const c=chapter(),area=c*5+4,kingCtx={area,event:'king'};
+      const extra=operation==='king'?tacticsBox()+contractBar(kingCtx):tacticsBox();
+      $('page').innerHTML='<div class="huntlist frontierList">'+tabs+eventList(d,icon,c,operation)+'</div>'+eventCard(d,icon,c,operation,extra);
       HarborArt.sovereign($('worldThreat'),area);
-      attach();$('page').querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{selected=+b.dataset.region*5+4;beep();challenge()});
+      attach();bindTactics(challenge);if(operation==='king')bindContract(challenge,kingCtx);
+      $('page').querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{selected=+b.dataset.region*5+4;beep();challenge()});
       fa('trialGiant',()=>duetPreview(d.team[0]??0,d.team[1]??(d.team[0]===1?0:1),c,true));
       fa('specialStart',()=>start(area,false,0,operation));fa('mainSite',()=>open(0,area));return
     }
-    const i=selected,a=Voyage.hunts[i],unlocked=!!d.stars[i],r=route[i],name=Voyage.tiers[tier].name;
+    const i=selected,a=Voyage.hunts[i],unlocked=!!d.stars[i],r=route[i],name=Voyage.tiers[tier].name,huntCtx={area:i,tier,hunt:true};
     const cards=band().map((site,k)=>{const j=base()+k;return '<button class="huntpin" aria-pressed="'+(j===i)+'" data-hunt="'+j+'"><canvas id="faceHunt'+j+'" width="148" height="148"></canvas><span>'+site.name+'<small>'+Voyage.hunts[j].name+'</small></span>'+(d.stars[j]?'<b>'+(d.hunts[j]?Voyage.tiers[d.hunts[j]-1].name+' ✓':'挑战')+'</b>':icon('lock'))+'</button>'}).join('');
     $('page').innerHTML='<div class="huntlist">'+tabs+chapterBar()+'<div class="heading"><h2>首领挑战</h2><span>已征服 '+d.hunts.filter(Boolean).length+' / '+route.length+'</span></div><div class="huntgrid">'+cards+'</div></div>'+
       '<section class="brief"><div class="huntBanner"><div><div class="sectiontag">据点 '+num(i)+' · '+name+'</div><h2>'+a.name+'</h2><em>'+a.trait+'</em><button id="huntForecast">敌情试战 '+icon("chev")+'</button></div><canvas id="eliteFace" width="148" height="148"></canvas></div>'+
       '<p class="trait">'+a.tip+'</p><div class="bosspath">'+[a.echo,r.boss,a.name].map((label,j)=>'<div><b>'+[5,10,15][j]+' 波</b>'+label+'</div>').join('')+'</div>'+
-      tierButtons(i,true)+'<p class="conditions">'+(tier?'首波生命 +'+(tier===1?'38% · 奇数波精英':'78% · 每波精英')+'。':'')+(tier===0?'倒计时期间鸣笛可打断冲击，点选首领可触发追踪增伤。':tier===1?'金盾护卫为首领减伤 90%，点选护卫集火。':'先点选金盾护卫集火，再锁定首领。半血时再召两名，推荐顾星与北岬信标。')+'</p>'+
+      tierButtons(i,true)+'<p class="conditions">'+(tier?'首波生命 +'+(tier===1?'38% · 奇数波精英':'78% · 每波精英')+'。':'')+(tier===0?'倒计时期间鸣笛可打断冲击，点选首领可触发追踪增伤。':tier===1?'金盾护卫为首领减伤 72%，点选护卫集火。':'先点选金盾护卫集火，再锁定首领。半血时再召两名，推荐顾星与北岬信标。')+'</p>'+
+      tacticsBox()+contractBar(huntCtx)+
       '<div class="huntPrize">'+icon('box')+'3 个首领宝箱 · 最终宝箱至少稀有</div>'+
       '<button class="primary" id="huntStart" '+(unlocked?'':'disabled')+'>'+icon(unlocked?'skull':'lock')+(unlocked?'挑战首领 · 15 波':'先守住'+r.name)+'</button>'+
       '<button id="mainSite" class="textact">'+icon('map')+'返回'+r.name+'</button></section>';
     attach();band().forEach((_,j)=>HarborArt.portrait($('faceHunt'+(base()+j)),'b',base()+j,true));chapterEvents();
     HarborArt.portrait($('eliteFace'),'b',i,true);
     $('page').querySelectorAll('[data-hunt]').forEach(b=>b.onclick=()=>{selected=+b.dataset.hunt;tier=0;challenge();beep()});
-    fa('huntForecast',()=>frontPreview(selected,tier,true));tiers(challenge);fa('huntStart',()=>start(i,true,tier));fa('mainSite',()=>open(0,i))
+    fa('huntForecast',()=>frontPreview(selected,tier,true));tiers(challenge);bindTactics(challenge);bindContract(challenge,huntCtx);fa('huntStart',()=>start(i,true,tier));fa('mainSite',()=>open(0,i))
   }
   function equipment(){
     const n=progress(d);
@@ -374,7 +501,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
       (d.recent.length?'<div class="historyGrid">'+lootRows(d.recent,true)+'</div>':'<p>击退第 10、15 波首领可获得宝箱。首领挑战额外掉落第 5 波宝箱。</p>')+'</div>'
   }
   function academy(){
-    const g=X.growth(d),mock=new Harbor.Game(37,false,0,d);
+    const g=X.growth(d),mock=new Harbor.Game(37,false,0,d,{preview:true});
     const direct=Math.round(mock.preview('main'));
     const next=d.drill===25?'已满级':d.drill===g.max?'守住第 '+(d.drill+1)*2+' 关开放':item('parts',g.cost.parts)+item('chips',g.cost.chips)+' 升级';
     return '<div class="academy"><div class="levelband">'+
@@ -424,7 +551,7 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
     const n=progress(d);
     $('page').innerHTML='<div class="workshop"><div class="heading"><h2>研究所</h2><button class="quickIndex" id="labFind">'+icon('book')+' 图谱</button><button class="heroHop" id="heroHop">'+icon('team')+' 英雄 · '+(crew[d.team[0]]?.name||'出战')+icon('chev')+'</button></div>'+
       '<div class="tabs labTabs"><button id="growth" class="'+(gear===2?'chosen':'')+'">成长训练</button><button id="research" class="'+(gear?'':'chosen')+'">永久科技</button><button id="equipment" class="'+(gear===true?'chosen':'')+'">核心装备</button><button id="outfits" class="'+(gear===3?'chosen':'')+'">装备宝石</button><button id="sanctum" class="'+(gear===4?'chosen':'')+'">符文神器</button></div>'+
-      (gear===4?'<div id="sanctuary"></div>':gear===3?'<div id="locker"></div>':gear===2?academy():gear?equipment():'<div class="facilities">'+upgrades(['power','echo','focus'])+'</div><p class="conditions">守住据点获得芯片，每颗新星额外奖励一枚。科技升级永久生效。</p>')+'</div>';
+      (gear===4?'<div id="sanctuary"></div>':gear===3?'<div id="locker"></div>':gear===2?academy():gear?equipment():'<div class="facilities">'+upgrades(['power','echo','focus'])+'</div>'+smeltCard('chips')+'<p class="conditions">守住据点获得芯片，每颗新星额外奖励一枚。科技升级永久生效。</p>')+'</div>';
     fa('labFind',()=>catalog(gear===3||gear===4||gear===true?1:0));
     fa('heroHop',()=>{open(1);who=d.team[0]??0;peoplePage()});
     fa('sanctum',()=>sanctum());
@@ -445,9 +572,14 @@ function createCamp({d,icon,home,start,catalog,preview,mutationPreview,frontPrev
       '<div class="panelactions"><button id="export" class="primary">导出存档</button><button id="import" class="outline">导入存档</button><input type="file" id="saveFile" accept=".json,application/json" hidden><p id="saveNote"></p></div>');
     fa('dismiss',close);
     fa('export',()=>{
-      if(state.pc){
+      if(typeof state.book?.Export==='function'){
         try{$('saveNote').textContent='已导出到 存档 / '+state.book.Export(JSON.stringify(d))}
         catch{$('saveNote').textContent='导出未成功，请检查存档目录的写入权限和磁盘空间。'}
+        return
+      }
+      if(window.webkit?.messageHandlers?.fogMac){
+        window.webkit.messageHandlers.fogMac.postMessage({type:'export',raw:JSON.stringify(d),name:'雾港尸潮_战役存档_'+Date.now()+'.json'});
+        $('saveNote').textContent='请在系统保存框中选择导出位置。';
         return
       }
       const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));

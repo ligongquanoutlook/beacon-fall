@@ -7,6 +7,8 @@ const Voyage=(()=>{
   const A=typeof module!=='undefined'&&module.exports?require('./awakening.js'):Awakening;
   const W=typeof module!=='undefined'&&module.exports?require('./watch.js'):Watch;
   const T=typeof module!=='undefined'&&module.exports?require('./tides.js'):Tides;
+  const K=typeof module!=='undefined'&&module.exports?require('./tactics.js'):Tactics;
+  const C=typeof module!=='undefined'&&module.exports?require('./contracts.js'):Contracts;
   const P=typeof module!=='undefined'&&module.exports?require('./pact.js'):Pact;
   const route=[
     {name:'西堤码头',code:'PIER',boss:'沉船长',place:'第七港区',tint:'#72dfdb',
@@ -119,23 +121,24 @@ const Voyage=(()=>{
     ['标准电芯','每次出发，防线耐久上限增加 10。','shield'],
     ['蓄能线圈','主攻击每 5 次会追加一次等量伤害。','bolt'],
     ['冷凝器','冰潮和减速带的减速效果更强。','snow'],
-    ['日冕晶体','对首领造成的全部伤害提高 40%。','burst'],
+    ['日冕晶体','对首领造成的伤害提高 25% 起（随品质提升）。','burst'],
     ['应急电源','防线濒临失守时恢复 70 耐久，每局一次。','plus'],
     ['北岬信标','开局拥有一级连锁电弧，仍可正常领取补给。','beacon']
   ].map(([name,desc,icon],i)=>({name,desc,icon,i}));
-  const echoCut=v=>+([0,1,2,3,3.5,4,4.5][classic(v)]+.1*beyond(v)).toFixed(1);
+  const echoCut=v=>+([0,.8,1.5,2.1,2.6,3,3.4][classic(v)]+.05*beyond(v)).toFixed(1);
   const lab={
     wall:{name:'防波闸门',desc:'耐久上限',icon:'shield',cost:[42,70,110,126,155,185],stat:v=>'+'+wallHP(v)+' 点'},
     strip:{name:'减速带',desc:'区域减速',icon:'wave',cost:[48,78,115,135,165,195],stat:v=>+(100*slowRate[v]).toFixed(1)+'%'},
-    post:{name:'脉冲塔',desc:'基础脉冲',icon:'beacon',cost:[60,96,130,155,185,225],stat:v=>{
+    post:{name:'脉冲塔',desc:'辅助脉冲 · 控场破阵',icon:'beacon',cost:[30,48,65,78,92,112],stat:v=>{
       const t=towerStats(v);return v?t.damage+' 伤害 × '+t.targets+' 体 / '+t.cd+' 秒':'未建造'
     }},
     power:{name:'光能增幅',desc:'主攻击和余震伤害',icon:'up',cost:[2,4,6,8,10,12],stat:v=>'+'+powerAmp(v)+'%'},
     echo:{name:'声波调校',desc:'雾笛冷却',icon:'horn',cost:[2,3,5,6,8,10],stat:v=>'−'+echoCut(v)+' 秒'},
     focus:{name:'追踪算法',desc:'手动锁定增伤',icon:'mark',cost:[1,3,4,5,7,9],stat:v=>'+'+aimAmp(v)+'%'}
   };
-  for(const [i,a] of Object.values(lab).entries()){
-    a.currency=i<3?'parts':'chips';a.cost.push(...extraCosts[a.currency])
+  for(const [i,[k,a]] of Object.entries(lab).entries()){
+    a.currency=i<3?'parts':'chips';
+    a.cost.push(...(k==='post'?extraCosts.parts.map(v=>Math.round(v*.5)):extraCosts[a.currency]))
   }
   // 只在营地重调时取随机数，候选和消耗一起写档，读档不重新抽取。
   const perks={
@@ -175,7 +178,7 @@ const Voyage=(()=>{
     storm:{name:'风暴之眼',needs:{arc:2,rapid:1},desc:'每 3 次电弧引来落雷，劈中目标和周围尸群。',icon:'bolt',color:'#79ceff'},
     shard:{name:'碎冰连爆',needs:{frost:2,splash:1},desc:'击退受冻敌人时冰晶炸裂，伤害并减速周围目标。',icon:'snow',color:'#86ffe5'},
     wing:{name:'蜂群矩阵',needs:{drone:2,boost:1},desc:'第三架无人机加入，定期向前排释放范围冲击。',icon:'drone',color:'#ffdf83'},
-    tide:{name:'回音壁',needs:{siren:2,fix:1},desc:'鸣笛额外造成 45 点伤害并获得 24 护盾，最多保留 60 点。',icon:'horn',color:'#e5acff'},
+    tide:{name:'回音壁',needs:{siren:2,fix:1},desc:'鸣笛额外造成 45 点伤害并获得 24 护盾，上限 160 点。',icon:'horn',color:'#e5acff'},
     flame:{name:'熔岩余烬',needs:{meteor:2,boost:1},desc:'陨石留下火海，持续灼烧途经的尸群。',icon:'sun',color:'#ff9452'},
     void:{name:'坍缩核心',needs:{rift:2,splash:1},desc:'漩涡消失时坍缩，造成 100 点范围伤害，对首领额外增伤 45%。',icon:'rift',color:'#cc9bff'}
   };
@@ -183,7 +186,7 @@ const Voyage=(()=>{
     ['tempest','storm','九霄雷暴','每 2 次电弧发动双重落雷，第二道追击血量最高的敌人。'],
     ['glacier','shard','极昼冰川','冰潮掀起第二轮冰爆，连爆半径和伤害提高。'],
     ['fleet','wing','金翼舰队','第四架无人机加入，两架重型机轮流释放范围冲击。'],
-    ['aurora','tide','极光穹顶','每次鸣笛获得 45 护盾并追加一次极光冲击，护盾上限 100。'],
+    ['aurora','tide','极光穹顶','每次鸣笛获得 45 护盾并追加一次极光冲击，护盾上限 160。'],
     ['nova','flame','双日焚海','每轮落下两颗陨石，火海伤害翻倍。'],
     ['singularity','void','深空奇点','坍缩伤害增至 236，拉扯期间持续吞噬敌人的生命。']
   ]){
@@ -199,19 +202,24 @@ const Voyage=(()=>{
   ];
   const commands=[
     {name:'潮汐号令',icon:'wave',cd:24,desc:'全场震退并眩晕 2 秒，重置雾笛。'},
-    {name:'钢铁壁垒',icon:'shield',cd:28,desc:'修复 55 耐久，脉冲塔立刻充满，获得 55 护盾。'},
-    {name:'生命方舟',icon:'plus',cd:30,desc:'6 秒内每秒修复 12 耐久，溢出的修复转为护盾。'},
-    {name:'曙光标记',icon:'mark',cd:23,desc:'照亮全场，击碎晶甲。8 秒内全队伤害提高 45%。'},
+    {name:'钢铁壁垒',icon:'shield',cd:28,desc:'修复 36 耐久，脉冲塔立刻充满，获得 36 护盾。'},
+    {name:'生命方舟',icon:'plus',cd:30,desc:'6 秒内每秒修复 9 耐久，溢出的修复转为护盾。'},
+    {name:'曙光标记',icon:'mark',cd:23,desc:'照亮全场，击碎晶甲。7 秒内全队伤害提高 32%。'},
     {name:'超导风暴',icon:'bolt',cd:25,desc:'对全场释放 3 轮闪电，每轮伤害随局内等级提升。'},
     {name:'灯塔长明',icon:'beacon',cd:27,desc:'照射最强敌人 6 次，对首领造成双倍伤害并打断蓄力。'}
   ];
   const fusions={
-    hail:{name:'霜雷共鸣',pair:['arc','frost'],cd:4.8,color:'#77f9ff',icon:'snow',desc:'雷环冻结前排 1.4 秒，造成 110 点范围伤害。'},
-    orbit:{name:'日轮巡航',pair:['drone','meteor'],cd:4,color:'#ffb255',icon:'sun',desc:'轨道光柱轰击最强目标，对首领额外造成 240 点伤害。'},
-    abyss:{name:'深渊回响',pair:['rift','siren'],cd:5.6,color:'#d7a3ff',icon:'rift',desc:'漩涡吞噬前排，雾笛冷却缩短 3 秒。'},
-    thaw:{name:'冰火新星',pair:['frost','meteor'],cd:5.2,color:'#ff8c86',icon:'burst',desc:'冰火双环扫过全场，对受冻敌人造成双倍伤害。'},
-    net:{name:'蜂巢电网',pair:['drone','arc'],cd:4.5,color:'#9de5ff',icon:'drone',desc:'电网连击最多 8 个目标，短暂定身并破除晶甲。'},
-    solar:{name:'坠星黑洞',pair:['rift','meteor'],cd:5,color:'#fc89c5',icon:'sun',desc:'牵引尸群并留下灼热区域，持续 3 秒。'}
+    hail:{name:'霜雷共鸣',pair:['arc','frost'],cd:4.8,color:'#77f9ff',icon:'snow',desc:'雷环冻结前排 1.2 秒，造成 96 点范围伤害。'},
+    orbit:{name:'日轮巡航',pair:['drone','meteor'],cd:3.8,color:'#ffb255',icon:'sun',desc:'轨道光柱轰击最强目标并灼烧 2 秒，对首领额外造成 280 点伤害。'},
+    abyss:{name:'深渊回响',pair:['rift','siren'],cd:5.6,color:'#d7a3ff',icon:'rift',desc:'漩涡吞噬前排，雾笛冷却缩短 2.5 秒。'},
+    thaw:{name:'冰火新星',pair:['frost','meteor'],cd:5.2,color:'#ff8c86',icon:'burst',desc:'冰火双环扫过目标区，对受冻敌人造成双倍伤害。'},
+    net:{name:'蜂巢电网',pair:['drone','arc'],cd:3.9,color:'#9de5ff',icon:'drone',desc:'电网连击最多 9 个目标，短暂定身并破除晶甲，对首领与破甲目标追加伤害。'},
+    solar:{name:'坠星黑洞',pair:['rift','meteor'],cd:5,color:'#fc89c5',icon:'sun',desc:'牵引尸群并留下灼热区域，持续 2.8 秒。'},
+    plasma:{name:'熔雷过载',pair:['arc','meteor'],cd:4.2,color:'#ff9d78',icon:'bolt',desc:'引爆雷火环造成 140 范围伤害（灼烧目标 205）、眩晕并留下 2 秒火海。'},
+    squall:{name:'雷鸣怒涛',pair:['arc','siren'],cd:5,color:'#82dfff',icon:'wave',desc:'导电声浪击退前排并击碎晶甲，造成 118 伤害并缩短雾笛冷却 1.2 秒。'},
+    rime:{name:'寒渊冰井',pair:['frost','rift'],cd:5.2,color:'#8bf5ff',icon:'snow',desc:'寒冰引力场牵引 1.8 秒并冻结 0.9 秒，对受冻目标追加伤害。'},
+    glaze:{name:'冰汐壁垒',pair:['frost','siren'],cd:5.4,color:'#80ffea',icon:'shield',desc:'霜潮震退并减速前排 2.4 秒，造成 86 伤害并补充 16 点护盾。'},
+    graviton:{name:'引力截击',pair:['drone','rift'],cd:4.6,color:'#e5beff',icon:'drone',desc:'漩涡聚拢前排 1.5 秒，僚机齐射重创区域内最强目标。'}
   };
   function gearInfo(id,q){
     return [
@@ -235,10 +243,10 @@ const Voyage=(()=>{
   }
   const hunts=[
     ['破浪者','沉船长的分身', '狂潮', '半血后额外召来晶甲卫。'],
-    ['白塔疫医','缝合院长的分身','再生','每次冲击恢复首领 8% 生命。'],
+    ['白塔疫医','缝合院长的分身','再生','每次冲击恢复首领 12% 生命。'],
     ['熔心巨兽','焦土巨像的分身','焦灼','冲击额外扣除 35 耐久。'],
     ['深潜猎手','零号样本的分身','裂隙','冲击召来潜行者和唤群者。'],
-    ['长夜之主','噬光者的分身','日蚀','蓄力期间吸收 90% 伤害，鸣笛可打断。']
+    ['长夜之主','噬光者的分身','日蚀','蓄力期间吸收 72% 伤害，鸣笛可打断。']
   ].map(([name,echo,trait,tip])=>({name,echo,trait,tip}));
   X.extend(route,hunts);
   function allowed(d,i,hunt,tier){
@@ -247,11 +255,11 @@ const Voyage=(()=>{
   }
   function maxHp(d){return 120+progress(d)*3+wallHP(d.up.wall)+(perk(d,'wall')?.id==='hp'?perk(d,'wall').v:0)+(d.team.includes(1)?20:0)+(d.mod===0?10+12*d.quality[0]:0)}
   // 宝箱跟随首领掉落，独立随机流，战斗结束时一次性入库。
-  function receive(d,g,box,firstClear,star=2){
+  function receive(d,g,box,firstClear,star=2,boost=0){
     const cap=Math.min(mods.length-1,progress(d)-Number(firstClear)),last=box===LAST;
     const id=last&&firstClear&&g.area+1<mods.length?g.area+1:Math.floor(g.dropRandom()*(cap+1));
     const starMult=star===1?.7:star===3?1.35:1;
-    const roll=g.dropRandom(),rarity=Math.min(.65,(g.hunt ? .18+.05*g.tier : .06+.03*g.tier)*starMult);
+    const roll=g.dropRandom(),rarity=Math.min(.78,(g.hunt ? .18+.05*g.tier : .06+.03*g.tier)*starMult+boost);
     let q=roll<rarity*.18?4:roll<rarity?3:roll<rarity+.27?2:roll<.84?1:0;
     if(last)q=Math.max(q,g.hunt?2:1);
     if(last&&firstClear)q=Math.max(q,2);
@@ -266,7 +274,7 @@ const Voyage=(()=>{
   const count=(v,n=9999999)=>Number.isInteger(v)?Math.max(0,Math.min(v,n)):0;
   const first=i=>({parts:70+i*20,chips:3+i});
   function fresh(){
-    return {version:5,paths:T.fresh(),pact:P.fresh(),watch:W.fresh(),attune:A.fresh(),vault:lootKit.fresh(route.length),drill:0,spec:X.empty(),dust:0,pity:0,quality:mods.map(()=>0),hunts:route.map(()=>0),fused:[],recent:[],nights:route.map(()=>0),ranks:route.map(()=>0),tower:0,best:0,won:0,audio:true,parts:0,chips:0,tickets:0,sweeps:route.map(()=>0),abyssSweeps:Array(30).fill(0),team:[0],mod:0,staff:[0],found:[],
+    return {version:5,paths:T.fresh(),tactics:K.fresh(),contracts:C.fresh(),pact:P.fresh(),watch:W.fresh(),attune:A.fresh(),vault:lootKit.fresh(route.length),drill:0,spec:X.empty(),dust:0,pity:0,quality:mods.map(()=>0),hunts:route.map(()=>0),fused:[],recent:[],nights:route.map(()=>0),ranks:route.map(()=>0),tower:0,best:0,won:0,audio:true,parts:0,chips:0,tickets:0,sweeps:route.map(()=>0),abyssSweeps:Array(30).fill(0),team:[0],mod:0,staff:[0],found:[],
       stars:route.map(()=>0),records:route.map(()=>0),up:Object.fromEntries(Object.keys(lab).map(k=>[k,0]))}
   }
   function progress(d){let n=d.stars.findIndex(x=>!x);return n<0?route.length:n}
@@ -339,6 +347,8 @@ const Voyage=(()=>{
     }
     if(x.version===5)d.watch=W.parse(x.watch,n,d.staff);
     d.paths=T.parse(x.version===5?x.paths:undefined);
+    d.tactics=K.parse(x.version===5?x.tactics:undefined);
+    d.contracts=C.parse(x.version===5?x.contracts:undefined);
     if(x.version===5&&x.currents!==undefined)d.currents=T.parse(x.currents);
     d.pact=P.parse(x.version===5?x.pact:undefined,d);
     if(x.version===5)B.restore(d,x);
@@ -357,7 +367,9 @@ const Voyage=(()=>{
     }
     d.found=[...new Set(x.found.filter(k=>typeof k==='string'&&Object.hasOwn(evolutions,k)))];return d
   }
+  function postUnlocked(d){return !!(d&&(d.up?.post>0||progress(d)>=10||d.vault?.bag?.some(o=>o.q>=3)))}
   function improve(d,key){
+    if(key==='post'&&!postUnlocked(d))return false;
     const item=Object.hasOwn(lab,key)&&lab[key];
     if(!item)return false;
     const cost=item.cost[d.up[key]];
@@ -381,15 +393,92 @@ const Voyage=(()=>{
     if(!validId(i,Math.min(mods.length-1,progress(d))))return false;
     d.mod=i;return true
   }
+  function setTactics(d,patch){
+    if(!patch||typeof patch!=='object')return false;
+    const cur=d.tactics?{...d.tactics}:K.fresh();
+    const next={...cur};
+    if(patch.mode!==undefined){
+      if(!['focused','free'].includes(patch.mode))return false;
+      next.mode=patch.mode
+    }
+    if(patch.primary!==undefined){
+      if(!K.schools.includes(patch.primary))return false;
+      if(patch.primary===next.secondary&&patch.secondary===undefined)next.secondary=cur.primary;
+      next.primary=patch.primary
+    }
+    if(patch.secondary!==undefined){
+      if(!K.schools.includes(patch.secondary))return false;
+      if(patch.secondary===next.primary&&patch.primary===undefined)next.primary=cur.secondary;
+      next.secondary=patch.secondary
+    }
+    if(next.primary===next.secondary)return false;
+    d.tactics=K.parse(next);
+    return true
+  }
+  function toggleContract(d,id){return C.unlocked(d)&&C.toggle(d,id)}
+  function presetContract(d,ids){return C.unlocked(d)&&C.applyPreset(d,ids)}
+  function clearContract(d){return C.clearActive(d)}
+  function contractPlan(d,ctx={}){
+    const check=C.assess(d,ctx),active=d?.contracts?.active||[],rawLevel=C.levelOf(active);
+    const effectiveLevel=check.ok?Math.min(rawLevel,check.cap):0;
+    return {...check,active,rawLevel,effectiveLevel,capped:check.ok&&rawLevel>check.cap,reward:C.reward(effectiveLevel,true)}
+  }
+  // 设施全满 20 级后解锁军需熔炼，将溢出零件/芯片定向转化为星砂。
+  const smeltRecipes={
+    parts:{name:'防线军需熔炼',currency:'parts',keys:['wall','strip','post'],cost:300,dust:5},
+    chips:{name:'科研军需熔炼',currency:'chips',keys:['power','echo','focus'],cost:8,dust:5}
+  };
+  function smeltInfo(d,kind){
+    const r=smeltRecipes[kind];
+    if(!r)return null;
+    const done=r.keys.filter(k=>(d.up?.[k]||0)>=lab[k].cost.length).length;
+    const total=r.keys.length,unlocked=done===total;
+    const have=d[r.currency]||0,maxTimes=unlocked?Math.floor(have/r.cost):0;
+    return {...r,kind,done,total,unlocked,have,maxTimes,can:maxTimes>0}
+  }
+  function smelt(d,kind,times=1){
+    const info=smeltInfo(d,kind);
+    if(!info||!info.unlocked||!Number.isInteger(times)||times<1)return null;
+    const runs=Math.min(times,info.maxTimes);
+    if(runs<=0)return null;
+    const spent=runs*info.cost,dust=runs*info.dust;
+    if((d.dust||0)+dust>9999999)return null;
+    d[info.currency]=count(d[info.currency]-spent);
+    d.dust=count(d.dust+dust);
+    return {kind,runs,spent,dust}
+  }
+  // 全部 6 名英雄均招募且满 30 级后，开放溢出训练日志熔炼星砂（1 日志 → 2 星砂）。
+  function bookSmeltInfo(d){
+    const maxed=crew.filter(h=>d.staff?.includes(h.i)&&P.sheet(d,h.i).lv>=P.cap).length;
+    const total=crew.length,unlocked=maxed===total,have=d.pact?.books||0;
+    return {unlocked,maxed,total,have,dustPerBook:2,can:unlocked&&have>0}
+  }
+  function smeltBooks(d,times=1){
+    const info=bookSmeltInfo(d);
+    if(!info.unlocked||!Number.isInteger(times)||times<1)return null;
+    const runs=Math.min(times,info.have);
+    if(runs<=0)return null;
+    const dust=runs*info.dustPerBook;
+    if((d.dust||0)+dust>9999999)return null;
+    d.pact.books=count(d.pact.books-runs);
+    d.dust=count(d.dust+dust);
+    return {runs,spent:runs,dust}
+  }
   function settle(d,g){
     if(g.floor&&(!B.allowed(d,g.area,g.floor)||g.tier!==2||g.hunt||g.event||g.trial||g.chapter!==Math.floor(g.area/5)))return null;
     if(g.event){
       const res=P.settle(d,g,W.settle(d,g,lootKit));
       if(res&&g.event==='king'&&g.status==='won'){
         const star=1+Number(g.hp>=g.max*.5)+Number(g.hp>=g.max);
+        const cRes=C.settle(d,g);
+        const effStar=cRes?cRes.effectiveStar:star;
         res.stars=star;
-        res.ticketDrop=g.dropRandom()<([.10,.20,.32][star-1]||.20)?1:0;
+        res.ticketDrop=g.dropRandom()<Math.min(.75,([.10,.20,.32][effStar-1]||.20)+(cRes?cRes.ticketBonus:0))?1:0;
         if(res.ticketDrop)d.tickets=count((d.tickets||0)+1);
+        if(cRes){
+          if(cRes.totalDust)d.dust=count(d.dust+cRes.totalDust);
+          res.contract=cRes
+        }
       }
       return res
     }
@@ -442,16 +531,18 @@ const Voyage=(()=>{
     const i=g.area,won=g.status==='won',hunt=g.hunt;
     const gradeStar=g.sweep?3:won?1+Number(g.hp>=g.max*.5)+Number(g.hp>=g.max):0;
     const stars=hunt?0:gradeStar;
+    const cRes=won&&!g.sweep?C.settle(d,g):null;
+    const rewardStar=cRes?cRes.effectiveStar:gradeStar;
     const initial=won&&!hunt&&!d.stars[i],gain=g.floor?0:Math.max(0,stars-d.stars[i]);
     const ranks=hunt?d.hunts:d.ranks,firstTier=won&&ranks[i]<=g.tier;
     const base=initial?first(i).parts:30+8*i;
     const reward=nightReward(i,5,g.tier,firstTier);
-    const rate=gradeStar===1?.7:gradeStar===3?1.3:1;
-    const effRate=initial&&gradeStar===1?1:rate;
+    const rate=cRes?cRes.resourceRate:gradeStar===1?.7:gradeStar===3?1.3:1;
+    const effRate=cRes?rate:initial&&gradeStar===1?1:rate;
     const rawParts=won?base+reward.parts+(hunt?50:0):Math.min(65,Math.floor(g.kills/5));
     const rawChips=won?(initial?first(i).chips:1)+gain+reward.chips+(hunt?2:0):Number(g.wonWaves>=DAY);
     const parts=won?Math.round(rawParts*effRate):rawParts;
-    const chips=won?Math.max(1,Math.round(rawChips*effRate))+(gradeStar===3?1:0):rawChips;
+    const chips=won?Math.max(1,Math.round(rawChips*effRate))+(rewardStar===3?1:0):rawChips;
     if(won)ranks[i]=Math.max(ranks[i],g.tier+1);
     if(!hunt){
       if(!g.floor)d.stars[i]=Math.max(d.stars[i],stars);
@@ -462,28 +553,30 @@ const Voyage=(()=>{
     d.parts=count(d.parts+parts);d.chips=count(d.chips+chips);
     for(const id of g.evos)if(!d.found.includes(id))d.found.push(id);
     for(const id of g.links)if(!d.fused.includes(id))d.fused.push(id);
-    const loot=g.boxes.map(box=>receive(d,g,box,initial,gradeStar||2));
+    const loot=g.boxes.map(box=>receive(d,g,box,initial,rewardStar||2,cRes?.qualityBoost||0));
     d.recent=loot.concat(d.recent).slice(0,6);
     if(won)W.credit(d);
-    const chest=won?lootKit.award(d,g,gradeStar):null;
+    const chest=won?lootKit.award(d,g,rewardStar):null;
     const trialDust=g.trial&&won?6:0;
     if(trialDust)d.dust=count(d.dust+trialDust);
+    if(cRes?.totalDust)d.dust=count(d.dust+cRes.totalDust);
     let bonusDust=0;
     if(won){
       const dr=g.dropRandom();
-      if(gradeStar===2&&dr<.2)bonusDust=1+Math.floor(g.dropRandom()*2);
-      else if(gradeStar===3&&dr<.45)bonusDust=2+Math.floor(g.dropRandom()*3);
+      if(rewardStar===2&&dr<.2)bonusDust=1+Math.floor(g.dropRandom()*2);
+      else if(rewardStar===3&&dr<.45)bonusDust=2+Math.floor(g.dropRandom()*3);
       if(bonusDust)d.dust=count(d.dust+bonusDust);
     }
     let ticketDrop=0;
     if(won&&!g.sweep){
       const hard=g.tier>0||g.hunt||g.trial||!!g.floor;
-      const chance=(hard?[.10,.20,.32]:[.05,.12,.22])[gradeStar-1]||0;
+      const baseChance=(hard?[.10,.20,.32]:[.05,.12,.22])[rewardStar-1]||0;
+      const chance=Math.min(.75,baseChance+(cRes?cRes.ticketBonus:0));
       if(g.dropRandom()<chance){ticketDrop=1;d.tickets=count((d.tickets||0)+1)}
     }
     const deep=won&&g.floor?B.reward(d,g,stars):null;
-    return P.settle(d,g,{parts,chips,stars,gradeStar,rate:effRate,initial,gain,firstTier,loot,chest,trialDust,bonusDust,ticketDrop,...(deep?{deep}:{})})
+    return P.settle(d,g,{parts,chips,stars,gradeStar,rewardStar,rate:effRate,initial,gain,firstTier,loot,chest,trialDust,bonusDust,ticketDrop,...(cRes?{contract:cRes}:{}),...(deep?{deep}:{})})
   }
-  return {X,A,W,P,T,B,SWEEP_FREE,sweepLeft,deepSweepLeft,sweepUnlocked,deepSweepUnlocked,canDeepSweep,deepSweep,canSweep,sweep,lootKit,V4,EARLY,grades,commands,fusions,gearInfo,forge,lead,hunts,allowed,maxHp,tiers,nightReward,DAY,LAST,PREVIOUS,towers,setTower,towerStats,slowRate,echoCut,powerAmp,aimAmp,tuning,route,crew,mods,lab,evolutions,KEY,OLD,progress,first,fresh,migrate,parse,settle,improve,recruit,deploy,equip};
+  return {X,A,W,P,T,K,C,B,SWEEP_FREE,sweepLeft,deepSweepLeft,sweepUnlocked,deepSweepUnlocked,canDeepSweep,deepSweep,canSweep,sweep,lootKit,V4,EARLY,grades,commands,fusions,gearInfo,forge,lead,hunts,allowed,maxHp,tiers,nightReward,DAY,LAST,PREVIOUS,towers,setTower,towerStats,slowRate,echoCut,powerAmp,aimAmp,tuning,route,crew,mods,lab,postUnlocked,evolutions,KEY,OLD,progress,first,fresh,migrate,parse,settle,improve,recruit,deploy,equip,setTactics,toggleContract,presetContract,clearContract,contractPlan,smeltRecipes,smeltInfo,smelt,bookSmeltInfo,smeltBooks};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Voyage;

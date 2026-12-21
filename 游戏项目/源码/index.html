@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#06151e">
-<title>雾港尸潮 · 穿云机群 V19.6 · 50 关与无尽尸潮</title>
+<title>雾港尸潮 · 战术潮汐 V20.0 · 50 关与潮汐契约</title>
 <link rel="stylesheet" href="ui.css">
 </head>
 <body>
@@ -38,7 +38,7 @@
       </svg>
     </h1>
     <div class="enname"><em></em><b>BEACON FALL</b><em></em></div>
-    <p class="story"><b>穿云机群 <small>V19.6</small></b><span>10 章 50 关</span><strong>每站 15 波</strong></p>
+    <p class="story"><b>战术潮汐 <small>V20.0</small></b><span>10 章 50 关</span><strong>每站 15 波</strong></p>
     <div class="homeActions">
       <button id="start" class="primary"><i data-i="play"></i>进入战役<i data-i="chev"></i></button>
       <button id="manual" class="outline"><i data-i="book"></i>生存手册</button>
@@ -74,7 +74,7 @@
       <div class="subtle" id="waveHeading">防守进度</div>
       <div id="stages"></div>
     </div>
-    <div class="hint"><span><kbd>点击</kbd> 锁定僵尸</span><span><kbd>空格</kbd> 潮盾</span><span><kbd>Q</kbd> 队长技</span><span><kbd>ESC</kbd> 暂停</span></div>
+    <div class="hint"><span><kbd>点击</kbd> 手控集火</span><span><kbd>空格</kbd> 潮盾</span><span><kbd>Q</kbd> 队长技</span><span><kbd>ESC</kbd> 暂停</span></div>
   </aside>
   <article id="stage">
     <canvas id="field" width="960" height="1708" aria-label="西堤码头，点选僵尸集火，点空地取消"></canvas>
@@ -100,7 +100,7 @@
         <div id="pocket"></div><div id="bondHud" hidden></div>
       </div>
       <button id="command" hidden></button>
-      <button id="horn" title="潮盾 · 防线免伤 3.5 秒，每局一次（空格）"><i data-i="shield"></i><span id="blow">潮盾 ×1</span><small id="autoBlow">自动雾笛</small></button>
+      <button id="horn" title="潮盾 · 防线免伤 3.5 秒，破核/破甲每满 3 次自动充能 +1（空格）"><i data-i="shield"></i><span id="blow">潮盾 ×1</span><small id="autoBlow">自动雾笛</small></button>
     </div>
   </article>
   <aside id="loadout" class="side">
@@ -123,6 +123,8 @@
 <script src="watch.js"></script>
 <script src="pact.js"></script>
 <script src="tides.js"></script>
+<script src="tactics.js"></script>
+<script src="contracts.js"></script>
 <script src="campaign.js"></script>
 <script src="deepSea.js"></script>
 <script src="fronts.js"></script>

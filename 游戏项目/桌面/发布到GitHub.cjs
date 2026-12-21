@@ -15,6 +15,7 @@ const cfgPath = path.join(desktopDir, 'release.config.json');
 const htmlPath = path.join(projectDir, '源码', 'index.html');
 const manifestPath = path.join(desktopDir, 'game.manifest');
 const programPath = path.join(desktopDir, 'Program.cs');
+const macAppPath = path.join(desktopDir, 'MacApp.swift');
 const readmePath = path.join(root, 'README.md');
 const localBatPath = path.join(root, '一键打包本地测试.bat');
 
@@ -160,8 +161,8 @@ function syncProjectVersion(cfg, info) {
 
   // 2) index.html
   if (replaceInFile(htmlPath, s => s
-    .replace(/(<title>雾港尸潮\s*·\s*穿云机群\s+)V\d+\.\d+(?:\.\d+)?/g, `$1${info.tag}`)
-    .replace(/(<p class="story"><b>穿云机群\s*<small>)V\d+\.\d+(?:\.\d+)?(<\/small><\/b>)/g, `$1${info.tag}$2`)
+    .replace(/(<title>雾港尸潮\s*·\s*[^<\s]+\s+)V\d+\.\d+(?:\.\d+)?/g, `$1${info.tag}`)
+    .replace(/(<p class="story"><b>[^<]+\s*<small>)V\d+\.\d+(?:\.\d+)?(<\/small><\/b>)/g, `$1${info.tag}$2`)
   )) updated.push('游戏项目\\源码\\index.html');
 
   // 3) game.manifest
@@ -177,12 +178,18 @@ function syncProjectVersion(cfg, info) {
     .replace(/(:"|Contains\(")V\d+\.\d+(?:\.\d+)?(")/g, `$1${info.tag}$2`)
   )) updated.push('游戏项目\\桌面\\Program.cs');
 
+  // 4.5) MacApp.swift
+  if (replaceInFile(macAppPath, s => s
+    .replace(/(\?\?\s*")V\d+\.\d+(?:\.\d+)?(")/g, `$1${info.tag}$2`)
+  )) updated.push('游戏项目\\桌面\\MacApp.swift');
+
   // 5) README.md
   if (replaceInFile(readmePath, s => s
-    .replace(/(\*\*穿云机群\s*`)V\d+\.\d+(?:\.\d+)?(`\s*·\s*Windows 桌面试玩版\*\*)/g, `$1${info.tag}$2`)
+    .replace(/(\*\*[^`\n]+\s*`)V\d+\.\d+(?:\.\d+)?(`\s*·\s*[^*\n]+\*\*)/g, `$1${info.tag}$2`)
     .replace(/(`当前版本\s+)V\d+\.\d+(?:\.\d+)?(`)/g, `$1${info.tag}$2`)
     .replace(/(FogPort-Setup-)V\d+\.\d+(?:\.\d+)?(\.exe)/g, `$1${info.tag}$2`)
     .replace(/(FogPort-Portable-)V\d+\.\d+(?:\.\d+)?(\.zip)/g, `$1${info.tag}$2`)
+    .replace(/(FogPort-macOS-)V\d+\.\d+(?:\.\d+)?(\.zip)/g, `$1${info.tag}$2`)
   )) updated.push('README.md');
 
   // 6) 一键打包本地测试.bat 标题版本同步（保持 CRLF）

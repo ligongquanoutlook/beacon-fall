@@ -166,6 +166,21 @@ function merge(v,id){
   if(!J.canMerge(v,id))return false;
   v.gems[id]-=3;add(v,'gems',id+1,1);return true
 }
+// 闲置宝石熔炼星砂（3 合 1 零套利：1 / 3 / 9 / 27 / 80 星砂，自动避开预设预留宝石）。
+const gemDust=[1,3,9,27,80];
+function freeGems(v,id){
+  if(!valid(id,29))return 0;
+  const need=Math.max(0,J.reserved(v,id)-v.socket.filter(x=>x===id).length);
+  return Math.max(0,(v.gems[id]||0)-need)
+}
+function meltGem(d,id,times=1){
+  const v=d.vault,free=freeGems(v,id);
+  if(!free||!Number.isInteger(times)||times<1)return null;
+  const runs=Math.min(times,free),dust=runs*gemDust[id%5];
+  if(d.dust+dust>9999999)return null;
+  v.gems[id]-=runs;d.dust+=dust;
+  return {id,runs,dust}
+}
 // 一件主装备 + 同品质两件材料。保留主装备编号，镶嵌、精炼与预设随实物更新。
 const costs=[30,60,120,240];
 const suitable=(v,o,a)=>a&&a.id!==o.id&&a.q===o.q&&!a.locked&&!a.rank&&!a.pins&&!v.worn.includes(a.id)&&!J.protectedId(v,a.id);
@@ -242,6 +257,6 @@ function buffs(v,fusions){
   }
   return {counts,ranks,dark,open,special,mark,stats,hit,boss}
 }
-return {M,J,sets,eclipses,imprint,upgrade,promote,reroll,slots,family,titles,brace,labels,boosts,limit,milestones,fresh,parse,focus,nextSlot,title,gemName,locate,traits,gemLabel,gear,award,pending,claimable,gift,claim,wear,mount,merge,price,polish,scrap,salvageable,dismantle,pieces,buffs}
+return {M,J,sets,eclipses,imprint,upgrade,promote,reroll,slots,family,titles,brace,labels,boosts,limit,milestones,fresh,parse,focus,nextSlot,title,gemName,locate,traits,gemLabel,gear,award,pending,claimable,gift,claim,wear,mount,merge,gemDust,freeGems,meltGem,price,polish,scrap,salvageable,dismantle,pieces,buffs}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Vault;

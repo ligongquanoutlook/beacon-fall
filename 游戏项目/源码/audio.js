@@ -3,7 +3,7 @@ const HarborSound=(()=>{
 'use strict';
 const hz=32000,tau=Math.PI*2;
 const tier=lv=>+(lv>=3)+ +(lv>=5)+ +(lv>=6);
-const families={hail:'ice',net:'arc',thaw:'meteor',solar:'rift',orbit:'drone',abyss:'horn'};
+const families={hail:'ice',net:'arc',thaw:'meteor',solar:'rift',orbit:'drone',abyss:'horn',plasma:'meteor',squall:'arc',rime:'ice',glaze:'horn',graviton:'drone'};
 const colors=['horn','hammer','heal','dart','arc','fire'];
 const pairFx={'01':'wave','02':'heal','03':'dart','04':'arc','05':'horn','12':'hammer','13':'fire','14':'rift','15':'shield','23':'heal','24':'ice','25':'bell','34':'arc','35':'dart','45':'meteor'};
 const school={meteor:'meteor',frost:'ice',arc:'arc',drone:'drone',siren:'horn',rift:'rift',fix:'hammer',splash:'burst',boost:'main',rapid:'main',main:'main',post:'tower'};

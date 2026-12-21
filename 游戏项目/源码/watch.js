@@ -3,14 +3,14 @@ const Watch=(()=>{
 'use strict';
 const profiles=[
  ['潮蓝','潮刃','潮汐锚','命中最前方目标，减速 1.5 秒','全场眩晕延长至 3 秒','潮刃折返，追击至多 3 个目标，各 36%','wave'],
- ['炉心','熔钉','齿轮炉','修复 5 点防线耐久','壁垒修复和护盾分别提高至 85','熔钉爆开，周围造成 72% 伤害','gear'],
+ ['炉心','熔钉','齿轮炉','修复 5 点防线耐久','壁垒修复和护盾分别提高至 55','熔钉爆开，周围造成 72% 伤害','gear'],
  ['森息','叶羽','生命树','获得 6 点护盾','生命方舟持续 9 秒','发射治疗脉冲，修复 4 点耐久','plus'],
- ['焰痕','红隼','追猎眼','照亮潜行者 3 秒并击碎前排晶甲','全队增伤持续 12 秒','红隼追猎最强敌人，造成 130% 伤害','mark'],
+ ['焰痕','红隼','追猎眼','照亮潜行者 3 秒并击碎前排晶甲','全队增伤持续 10 秒','红隼追猎最强敌人，造成 130% 伤害','mark'],
  ['星轨','双螺旋','相位环','电流追击 2 名敌人，各 60% 塔伤','风暴增至 5 轮闪电','星轨范围伤害 52%，定身 0.45 秒','rift'],
  ['晨曦','曙光','日轮灯','照射最强目标，追加 160% 塔伤','长明增至 9 次照射','曙光照射最强目标，75% 伤害，首领翻倍','beacon']
 ].map(([call,shot,tower,pulse,order,finisher,icon],id)=>({id,call,shot,tower,pulse,order,finisher,icon}));
 const advanced=[
- '全场震退并眩晕 3 秒，重置雾笛。','修复 85 耐久，脉冲塔充满，获得 85 护盾。','9 秒内每秒修复 12 耐久，溢出转为护盾。','照亮全场，击碎晶甲。12 秒内全队伤害提高 45%。','对全场释放 5 轮闪电，伤害随局内等级提升。','照射最强敌人 9 次，对首领造成双倍伤害并打断蓄力。'
+ '全场震退并眩晕 3 秒，重置雾笛。','修复 55 耐久，脉冲塔充满，获得 55 护盾。','9 秒内每秒修复 9 耐久，溢出转为护盾。','照亮全场，击碎晶甲。10 秒内全队伤害提高 32%。','对全场释放 5 轮闪电，伤害随局内等级提升。','照射最强敌人 9 次，对首领造成双倍伤害并打断蓄力。'
 ];
 const stars=[0,5,15,30],wins=[0,3,9,18],names=['初始','共鸣','觉醒','超越'];
 const realms=[
@@ -88,8 +88,8 @@ function pulse(g,targets,power){
     const a={x:side?448:32,y:636-(Math.min(6,g.up.post)-1)*5,size:0};
     g.emit('resonate',{a,id});
     if(id===0){g.control(z,'post',0,1.5);g.emit('emblem',{a,b:z,id,kind:'crest'})}
-    if(id===1)g.hp=Math.min(g.max,g.hp+5);
-    if(id===2)g.shield=Math.min(160,g.shield+6);
+    if(id===1)g.healWall(5,true);
+    if(id===2)g.shield=Math.max(g.shield,Math.min(160,g.shield+6));
     if(id===3){
       for(const t of g.active())if(t.kind==='c'){t.hidden=false;t.reveal=Math.max(3,t.reveal)}
       const shell=targets.find(t=>t.shell);if(shell){shell.shell=false;g.emit('crack',{z:shell})}
@@ -117,7 +117,7 @@ function echo(g,z,force,number=g.shots){
     g.emit('signature',{id});
     if(id===0)arc(3,.36,'main','crest',id);
     if(id===1)ring(95,.72,'main','crest',id);
-    if(id===2){g.hp=Math.min(g.max,g.hp+4);g.emit('mend')}
+    if(id===2&&g.healWall(4,true)>0)g.emit('mend')
     if(id===3||id===5){
       const b=g.strongest();hit(g,{x:240,y:656,size:0},b,force*(id===3?1.3:b?.kind==='b'?1.5:.75),'main','crest',id)
     }

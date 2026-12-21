@@ -60,7 +60,7 @@ function skillShowcase(root,icon,found,ring,fusion=false,battle=null,trial='',so
     const live=battle&&fusion&&rank===2;
     const status=live?(battle.links.has(id)?'本局已融合':'各升到 2 级'):fusion?(rank!==2?'单项试演':known?'已融合':'战斗解锁'):rank?(known?'已发现':rank===2?'夜战解锁':'战斗解锁'):'基础技能';
     const progress=live?a.pair.map(k=>Harbor.SKILLS[k].name+' '+Math.min(2,battle.skills[k])+'/2').join(' ＋ '):recipe;
-    root.innerHTML='<div class="theater" style="--tone:'+a.color+'"><div class="tracks">'+paths.map(([code,label],i)=>
+    root.innerHTML='<div class="theater'+(fusion?' fusionTracks':'')+'" style="--tone:'+a.color+'"><div class="tracks">'+paths.map(([code,label],i)=>
       '<button data-path="'+code+'" style="--color:'+evo[code].color+'" aria-pressed="'+(route===i)+'">'+(fusion?'<i class="fusedOrbs">'+evo[code].pair.map(k=>StarLibrary.glyph(k)).join('')+'</i>':StarLibrary.glyph(Object.keys(evo[code].needs)[0]))+'<span>'+label+'</span></button>').join('')+
       '</div><div class="demogrid"><div class="range"><canvas width="720" height="1281" id="sample" aria-label="'+info.name+'技能试演"></canvas><b>技能试演</b></div>'+
       '<div class="demoinfo"><div class="forms">'+forms.map((title,i)=>'<button data-form="'+i+'" aria-pressed="'+(rank===i)+'">'+(fusion&&i<2?Harbor.SKILLS[a.pair[i]].name:title)+'</button>').join('')+

@@ -58,7 +58,7 @@ function createForgePanel({d,icon,people,locker,save,beep,state,open,overlay,clo
        `${o.lines.length>1?`<div class="forgeRow"><b>洗练方向</b><small>定向 · 首个未锁副词条</small></div><div class="forgeKinds">${choices}</div>`:''}
        <p>${o.lines.length===1?'主词条仅重洗数值，稀有及以上可定向洗练副词条。':'锁定的词条保留原值。'+(v.tried?'每锁一条多用 2 星砂，定向多用 6 星砂。':'首次洗练免费，锁定和定向也免费。')}洗练后可选择新旧词条。${J.used(v,o.id)?'预设会跟随这件装备更新。':''}</p>
        <button id="wash" class="primary" ${off(d.dust<fee)}>${icon('again')}${!fee?'首次免费洗练':d.dust<fee?'还差 '+(fee-d.dust)+' 星砂':'洗练 · '+fee+' 星砂'}</button>`}
-    <details class="forgeHelp"><summary>穿透与冰冻强化</summary><p>火焰穿透抵消铁衣、余烬祭司和余烬城区首领的 45% 火抗。雷电穿透抵消晶甲卫的电抗。每 1% 穿透抵消 1 个百分点，最多抵消全部抗性。冰冻强化延长冰潮减速和冻结时间。</p></details>`;
+    <details class="forgeHelp"><summary>穿透与冰冻强化</summary><p>火焰穿透抵消铁衣、余烬祭司和余烬城区首领的 58% 火抗。雷电穿透抵消晶甲卫的电抗。每 1% 穿透抵消 1 个百分点，最多抵消全部抗性。冰冻强化延长冰潮减速和冻结时间。</p></details>`;
    $('forgeBody').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>put(()=>J.toggle(v,o,+b.dataset.pin),''));
    $('forgeBody').querySelectorAll('[data-aim]').forEach(b=>b.onclick=()=>{aim=b.dataset.aim;message='';render()});
    on('wash',()=>put(()=>L.reroll(d,o,aim),''));
@@ -74,10 +74,11 @@ function createForgePanel({d,icon,people,locker,save,beep,state,open,overlay,clo
    }).join('');
    const view={...d.vault,keepsake:p.keepsake,worn:p.worn,socket:p.socket},s=L.buffs(view,V.fusions).stats;
    const mixed=Harbor.D.mixed(L.pieces(view)),traits=L.M.read(view).filter(a=>a.tier).map(a=>(a.awakened?L.M.forms[a.i].name:a.name)+' · '+L.M.tiers[a.tier]+(a.gold?' ✦觉醒':'')).join('　');
+   const K=V.K,tacLine=p.tactics?(K.isDirected(p.tactics)?'定向 · '+K.meta[p.tactics.primary].name+'＋'+K.meta[p.tactics.secondary].name:'自由 · 六系全开'):'沿用当前定向';
    return `<div class="forgeHero"><div class="planCrew">${p.team.map(people).join('')||icon('shield')}</div><div><b>${names(p)}</b><small>${V.mods[p.mod].name} · ${V.towers[p.tower].name}塔</small></div>${seal?mark(seal.id,seal.rank):''}</div>
      <div class="planKit">${kit}</div>
      <div class="forgeTray">${info('火穿',s.pyro+'%')}${info('雷穿',s.volt+'%')}${info('冰控',s.chill+'%')}${info('首领',s.boss+'%')}</div>
-     <p>${mixed?'混搭 · '+mixed.combo+'<br>':''}${p.keepsake!==undefined?'遗珍 · '+V.B.item(d,p.keepsake).name+'<br>':''}${traits?traits+'<br>':''}${Harbor.R.keys.map(k=>Harbor.R.name(p,k)).join(' · ')}<br>${seal?seal.name+' '+seal.rank+' 阶':'未佩戴战印'} · ${p.runes.filter(Boolean).length} 枚符文 · ${p.relic===-1?'无神器':V.A.data[L.family[p.relic]].relic[0]}</p>`
+     <p>战术核心 · ${tacLine}<br>${mixed?'混搭 · '+mixed.combo+'<br>':''}${p.keepsake!==undefined?'遗珍 · '+V.B.item(d,p.keepsake).name+'<br>':''}${traits?traits+'<br>':''}${Harbor.R.keys.map(k=>Harbor.R.name(p,k)).join(' · ')}<br>${seal?seal.name+' '+seal.rank+' 阶':'未佩戴战印'} · ${p.runes.filter(Boolean).length} 枚符文 · ${p.relic===-1?'无神器':V.A.data[L.family[p.relic]].relic[0]}</p>`
  }
  function presets(){
    const v=d.vault,list=J.plans(v),p=list[slot],now=J.snapshot(d,'当前');
@@ -93,7 +94,7 @@ function createForgePanel({d,icon,people,locker,save,beep,state,open,overlay,clo
        `<div class="forgeOps">${p?'<button id="erasePlan" aria-label="移除方案">移除</button>':''}
           <button id="writePlan" class="${!p?'primary':''}">${p?'存入当前':'保存当前配置'}</button>
           ${p?`<button id="usePlan" class="primary" ${off(same)}>${same?'正在使用':'一键切换'}</button>`:''}</div>`}
-      <p>预设保存编队、英雄专属、核心、塔型、装备、宝石、流派、符文、神器、遗珍和战印。各套可共用装备。预留的装备和宝石受分解与合成保护。</p>`;
+      <p>预设保存编队、英雄专属、核心、塔型、战术定向、装备、宝石、流派、符文、神器、遗珍和战印。各套可共用装备。预留的装备和宝石受分解与合成保护。</p>`;
    for(const el of $('forgeBody').querySelectorAll('[data-plan]'))el.onclick=()=>{slot=+el.dataset.plan;ask=message='';render()};
    const action=a=>{ask=a;message='';render()};
    on('writePlan',()=>action('write'));on('planBack',()=>action(''));on('erasePlan',()=>action('erase'));

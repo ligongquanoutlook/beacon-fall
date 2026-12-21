@@ -5,7 +5,7 @@ const keys=V.lootKit.family,short=['火雨','雷电','冰潮','机群','漩涡',
 const branches={...V.T.branches,
  drone:[['掠海编队','每 2 秒派 3 机突击前排。','5 级打 5 个目标。满级编队接力。'],['鹰眼锁定','每隔 2 秒追击最强敌人，优先首领。','追加一道追击光束。']],
  rift:[['深空潮汐','引力场延长 0.4 秒，牵引增强。','额外延长至 0.6 秒，边缘减速。'],['坠星奇点','漩涡出现 1.2 秒后内爆，重创核心区。','内爆范围扩大，对首领额外增伤。']],
- siren:[['回港灯塔','鸣笛后补充 10 点护盾。','护盾增至 18 点。'],['碎浪回声','鸣笛后在最前方敌人处引发回声冲击。','追加第二次回声，短暂定身。']]
+ siren:[['回港灯塔','鸣笛后补充 8 点护盾。','护盾增至 14 点。'],['碎浪回声','鸣笛后在最前方敌人处引发回声冲击。','追加第二次回声，短暂定身。']]
 };
 const legends=[
  ['烬星','火雨追击最强敌人，落下一颗焰星。'],
@@ -31,7 +31,7 @@ const shell=i=>armor[(i+Math.floor(i/5))%3];
 function kind(g,k){
  if(k==='post')return ['arc','frost','meteor'][g.tower];
  if(k==='hero'&&g.leader===4)return 'arc';
- return ({fire:'meteor',solar:'meteor',towerSun:'meteor',orbit:'meteor',storm:'arc',net:'arc',shock:'arc',shard:'frost',hail:'frost',thaw:'frost',collapse:'rift',horn:'siren'})[k]||k
+ return ({fire:'meteor',solar:'meteor',towerSun:'meteor',orbit:'meteor',plasma:'meteor',storm:'arc',net:'arc',shock:'arc',squall:'arc',shard:'frost',hail:'frost',thaw:'frost',rime:'frost',glaze:'frost',collapse:'rift',abyss:'rift',graviton:'rift',horn:'siren'})[k]||k
 }
 const paths=d=>[...d.paths,...(d.currents||[0,0,0])];
 const name=(d,k)=>branches[k]?.[paths(d)[keys.indexOf(k)]]?.[0]||'';
@@ -48,7 +48,7 @@ function init(g,d){
  g.star={legendsOn,ready:{},counts:{},pulses:[],art:[],broke:0,summoned:0};
 }
 function shield(g,k,n){
- const hp=g.hp,old=g.shield;g.shield=Math.min(100,old+n);D.support(g,k,hp,old)
+ const hp=g.hp,old=g.shield;g.shield=Math.max(old,Math.min(160,old+n));D.support(g,k,hp,old)
 }
 function order(g){
  const lv=g.pact.seats[0]?.stars||0;

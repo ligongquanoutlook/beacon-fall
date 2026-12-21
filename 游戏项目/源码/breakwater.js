@@ -274,89 +274,241 @@ function mark(c,m){
  c.restore()
 }
 
-// 值守队员。脚部固定在墙顶，肩、头和视线分别随出手和目标运动。
+// 值守队员 3/4 立体俯视背影：背对镜头、面朝北方尸潮，肩臂与武器随 aim 实时偏转瞄准。
 function scout(c,id,t,aim,punch,lift,side){
- const ink='#09131f',uniform=['#14698a','#ae6429','#d6ede5','#bb3741','#57498e','#dc8b23'][id];
- const pale=['#56c7d4','#ffbf50','#65e9c3','#ff994d','#cea8ff','#ffe08a'][id];
- const hair=['#242634','#59606b','#422733','#292333','#232443','#5d2d18'][id];
- const skin=['#ffc599','#de946a','#ffcfb3','#dc9170','#f0b8ac','#f2ac75'][id];
- const pupil=['#08566e','#613622','#32665f','#754030','#624f99','#824320'][id];
- const blink=(t+id*.41)%3.67>3.54||lift>.97;
- const aimX=max(-1,min(1,aim*1.6))*(side?-1:1);
- const b=.85*sin(t*3+id),coat=tint(c,-13,0,14,0,'#15283a',uniform,uniform,'#15283a');
+ const ink='#09131f';
+ const uniform=['#14607f','#9b5622','#d4ebe3','#a82c38','#4f3f88','#c97c1e'][id];
+ const shade=['#0a2838','#4f2810','#6d968a','#53141c','#241c44','#68380b'][id];
+ const lit=['#3ba7c6','#e3964a','#f4fffb','#df585b','#8672cf','#f5b856'][id];
+ const pale=['#64ddf0','#ffc860','#74f2c9','#ff9e58','#d4b2ff','#ffe596'][id];
+ const hair=['#1f2331','#4f5663','#38222c','#231d2d','#1f2040','#562815'][id];
+ const aimX=max(-1,min(1,(aim||0)*1.45))*(side?-1:1);
+ const bob=.75*sin(t*3+id),sway=sin(t*2.4+id*1.3);
+ const recoil=punch*2.6,raise=lift*3.2;
+ const bodyGrad=tint(c,-15,0,15,0,lit,uniform,shade,'#0c1a27');
+ const limbGrad=tint(c,-5,0,5,0,lit,uniform,shade);
  c.save();c.lineJoin='round';c.lineCap='round';
- function box(x,y,w,h,r,col,edge=ink,size=1.5){
-   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill();
-   if(edge){c.lineWidth=size;c.strokeStyle=edge;c.stroke()}
+ function box(x,y,w,h,r,col,edge=ink,size=1.45){
+  c.beginPath();
+  if(typeof c.roundRect==='function')c.roundRect(x,y,w,h,r);
+  else{
+   const rr=min(r,w*.5,h*.5);
+   c.moveTo(x+rr,y);c.arcTo(x+w,y,x+w,y+h,rr);c.arcTo(x+w,y+h,x,y+h,rr);
+   c.arcTo(x,y+h,x,y,rr);c.arcTo(x,y,x+w,y,rr);c.closePath();
+  }
+  c.fillStyle=col;c.fill();
+  if(edge){c.lineWidth=size;c.strokeStyle=edge;c.stroke()}
  }
  function pen(x,y,u,v,col,w=1.3){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
- spot(c,2,21,25,5,'#020b174d');spot(c,0,20,18,3.4,'#020b17c9');
- // 背包与肩部装备先于身体绘制，形成稳定的外侧剪影。
- if(id===0||id===1||id===3||id===5){
-  c.save();c.translate(0,b*.4);box(-11,-8,22,19,4,'#1b2c3d',ink,1.4);
-  box(-8,-5,16,10,2,'#31485a');pen(-6,1,6,1,pale,1.2);box(-3,-11,6,5,1.5,'#0d1b2a',pale,.8);c.restore()
- }
+ // 脚下环境接触阴影与防波墙顶站位透视
+ spot(c,2,21.5,24,5.4,'#020b175c');spot(c,0,20,16.5,3.3,'#020b17d6');
+ // 双腿与防滑靴（背视鞋跟朝向镜头，略微外八扎根墙顶）
  for(const i of [-1,1]){
-  box(i*7-5,7,10,12,3,'#334257');box(i*8-6,15,12,6,2.6,'#152234');pen(i*8-3,17,i*8+3,17,'#667987',1.3)
+  const lx=i*6.4;
+  box(lx-4.8,6,9.6,12.5,3,tint(c,lx-5,0,lx+5,0,'#46586e','#253447','#121d2b'),ink,1.4);
+  box(lx-5.5,14.2,11,6.4,2.8,'#131e2c',ink,1.45);
+  pen(lx-3.4,16.4,lx+3.4,16.4,'#5e7385',1.2);
+  pen(lx-2.6,18.4,lx+2.6,18.4,'#2b3b4e',1.1);
  }
- c.translate(0,b+punch*1.4-lift*2);
- if(id===0||id===2||id===4)for(const i of [-1,1]){
-  c.save();c.translate(i*11,-11);c.rotate(i*(.21+b*.05));spot(c,0,0,6,13,hair,ink,1.6);
-  shape(c,[-5,1,7,2,i*8,14,0,10,-4,14],hair);c.restore()
- }
- box(-13,-6,26,20,5,coat);
- shape(c,[-10,-5,0,1,10,-5,7,11,-7,11],'#203448',ink,1.2);
- box(-12,8,24,4,1,'#132333');box(-3,8,6,4,1,'#c59e61',ink,1);
- for(const i of [-1,1]){
-   c.save();c.translate(i*11,-3);c.rotate(i*(-.42-.64*punch-1.76*lift)+aimX*.14);
-   box(-4.7,-2,9.4,14,4,uniform);box(-5,-3,10,6,2.4,pale,ink,1.2);
-   box(-4.6,8,9,6,2.8,'#18263a');pen(-2,9,2,9,'#698392',1);c.restore()
- }
- box(-9,-4,18,4.5,2,pale,ink,.9);
- if(id===2){pen(-3,4,3,4,'#83ffd7',2);pen(0,1,0,7,'#83ffd7',2)}
- else{pen(-5,2,0,5,pale,1.6);pen(0,5,5,2,pale,1.6)}
- c.translate(aimX*1.8,-15-lift*1.7);c.rotate(aimX*.1+.027*b);
- spot(c,0,-2,15.6,15,hair,ink,1.75);
- if(id===4){spot(c,-12,-13,7.5,7,hair,ink,1.3);pen(-12,-7,-7,-11,pale,2.1)}
- for(const i of [-1,1])spot(c,i*13,2,3,4,skin,ink,1.3);
- box(-13,-9,26,22,9.6,tint(c,0,-9,0,13,'#b65e4a',skin,skin,'#e79372'),ink,1.35);
- c.save();c.translate(aimX*1.65,-1.45);
- for(const i of [-1,1]){
-   const x=i*6;
-   spot(c,i*8.6,7,2.75,1.13,'#c3544875');
-   if(!blink){
-     spot(c,x,3,3.35,3.8,'#fff4dd');spot(c,x+aimX*.58,2.1,2.77,3.67,pupil,ink,.7);
-     spot(c,x+aimX*.58,1.3,1.78,2.66,ink);spot(c,x-1,.35,1.09,1.12,'#ffffff')
-   }else pen(x-2.4,3,x+2.4,3,ink,1.5);
-   pen(x-2.84*i,-1.52,x+3*i,-2.47,hair,id===1?2.4:1.5)
- }
- pen(-1.36,9,1.35,8.83,'#873d3c',1.1);
- if(id===1){shape(c,[-11,7,-3,10,3,10,11,7,7,13,0,14,-7,13],'#62565a');pen(-3,8,3,8,'#564345',2)}
- if(id===4)for(const i of [-1,1])box(i*6-5,-1,10,8,3,'#80dbef33','#34274d',1);
- c.restore();
- shape(c,[-14,1,-15,-9,-9,-14,8,-13,14,-7,13,1,9,-5,5,-3,6,-6,-2,-3,-1,-7,-11,-2,-11,-5],hair);
- if(id===0){
-  shape(c,[-15,-7,-18,-13,-14,-17,3,-20,15,-16,17,-12,14,-7],tint(c,0,-20,0,-6,'#456181','#1d334d','#122036'),ink,1.8);
-  box(-14,-10,28,5,2,'#112539');pen(-12,-8,12,-8,'#ffbf50',1.6);
-  shape(c,[-5,-13,0,-15,5,-13,0,-8],'#ffda71',ink,1)
- }else if(id===1||id===2){
-  const hat=id===1?'#ffad24':'#edfff8';
-  c.beginPath();c.ellipse(0,-7,15,12,0,PI,tau);c.closePath();c.fillStyle=hat;c.fill();c.strokeStyle=ink;c.lineWidth=1.65;c.stroke();
-  box(-17,-9,34,4,1.9,hat);const line=id===1?'#db6517':'#17765f';
-  pen(0,-17,0,-10,line,3.6);if(id===2)pen(-4,-13,4,-13,line,3)
- }else if(id===5){
-  spot(c,-1,-17,5,4,pale,ink,1.4);box(-15,-17,30,11,5.4,uniform);
-  for(let i=-10;i<=10;i+=5)pen(i,-14,i,-10,'#864424',1.2);
-  box(-16,-10,32,5.3,2.2,pale)
+ c.translate(0,bob+recoil*.75-raise);
+ // 武器与发射器先置于躯干与右肩北侧，确保指向正上方尸潮（-y）
+ c.save();
+ c.translate(aimX*2.4+10.5,-8-raise*.65);
+ c.rotate(aimX*.52-.06*punch-.34*lift);
+ if(id===0||id===3){
+  // 步枪 / 热成像卡宾枪（朝北）
+  const gunW=id===3?4.4:3.8,gunL=id===3?24:22;
+  box(-gunW*.5,-gunL,gunW,gunL,1.6,tint(c,-gunW,0,gunW,0,'#6c8697','#293c4d','#121f2b'),ink,1.3);
+  box(-gunW*.65,-gunL+4,gunW*1.3,7,1.3,pale,ink,1);
+  pen(0,-gunL,0,-gunL-4,'#c9e9f5',1.8);
+  if(punch>.08){
+   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=clamp(punch*1.3);
+   NightSky.halo(c,0,-gunL-5,14,'#ffb547',.9);
+   shape(c,[-3.6,-gunL-3,0,-gunL-15*punch-5,3.6,-gunL-3],'#fff4b5');
+   c.restore()
+  }
+ }else if(id===1){
+  // 工程铆钉重炮 / 扳手炮管
+  box(-3.6,-21,7.2,20,2,tint(c,-4,0,4,0,'#a2b3bd','#485763','#202a33'),ink,1.4);
+  box(-4.8,-22,9.6,5,1.4,'#e89a3c',ink,1.1);
+  pen(0,-17,0,-5,'#ffcf75',1.7);
+  if(punch>.08){
+   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=clamp(punch*1.3);
+   NightSky.halo(c,0,-24,15,'#ff9e42',.9);
+   shape(c,[-4,-22,0,-35*punch-22,4,-22],'#ffebb3');c.restore()
+  }
+ }else if(id===2){
+  // 医疗脉冲发射杖
+  pen(0,2,0,-23,'#27424a',3.2);pen(0,2,0,-23,'#a9f0dc',1.3);
+  spot(c,0,-23,4.2,4.2,'#6effd0',ink,1.2);
+  if(punch>.08||lift>.15){
+   c.save();c.globalCompositeOperation='lighter';
+   NightSky.halo(c,0,-23,11+8*max(punch,lift),'#72ffd4',.85);c.restore()
+  }
+ }else if(id===4){
+  // 科研导能棱杖
+  pen(0,2,0,-24,'#251b40',3.1);pen(0,2,0,-24,'#b99aff',1.2);
+  shape(c,[0,-31,5,-24,0,-17,-5,-24],'#d8b8ff',ink,1.15);
+  if(punch>.08||lift>.15){
+   c.save();c.globalCompositeOperation='lighter';
+   NightSky.halo(c,0,-24,13+8*max(punch,lift),'#c69cff',.88);c.restore()
+  }
  }else{
-  shape(c,[-13,-6,-9,-17,-5,-14,0,-19,3,-15,10,-16,14,-8,6,-5,-3,-8,-7,-4],hair);
-  pen(-9,-9,-5,-13,pale,1.6);
-   if(id===3)for(const side of [-1,1])box(side*14-2,-4,5,10,2,'#34435a',pale,1.3)
+  // 灯塔信号长杖
+  pen(0,2,0,-25,'#57331a',3.1);pen(0,2,0,-25,'#e3ae59',1.1);
+  box(-4.2,-28,8.4,7.5,2.2,'#ffe9a3',ink,1.2);
+  if(punch>.08||lift>.15){
+   c.save();c.globalCompositeOperation='lighter';
+   NightSky.halo(c,0,-24.5,14+9*max(punch,lift),'#ffd975',.9);c.restore()
+  }
  }
- // 冷色海雾与暖色灯塔各占一侧轮廓，缩小画面也能分清全部 6 名队员与背景。
+ c.restore();
+ // 躯干与风衣下摆（3/4 俯视宽肩收腰圆柱立体）
+ const coatTop=-7.5,coatBot=11.5;
+ if(id===0){
+  // 江澜：深海蓝航海大衣下摆
+  shape(c,[-13.5,coatTop,-10,coatTop-1.5,10,coatTop-1.5,13.5,coatTop,15,coatBot+3,7,coatBot+4,0,coatBot+1.5,-7,coatBot+4,-15,coatBot+3],bodyGrad,ink,1.55);
+  pen(0,-6,0,coatBot+1,'#091f2d',1.5);
+  pen(-5,-4,-6.5,coatBot+2,'#2d8fad',1);pen(5,-4,6.5,coatBot+2,'#0c2a3a',1);
+ }else if(id===1){
+  // 秦叔：暖棕厚实工装夹克
+  box(-14.5,coatTop,29,18,5,bodyGrad,ink,1.6);
+  box(-13,7,26,4,1.2,'#2a1c12',ink,1.1);
+ }else if(id===2){
+  // 沈青：薄荷白收腰医疗风衣
+  shape(c,[-12.5,coatTop,12.5,coatTop,14.5,coatBot+2.5,0,coatBot+3.5,-14.5,coatBot+2.5],bodyGrad,ink,1.5);
+  pen(-5,-3,-6.5,coatBot+1.5,'#a3d4c4',1.1);pen(5,-3,6.5,coatBot+1.5,'#649183',1.1);
+ }else if(id===3){
+  // 阿烁：修身战斗服 + 飘动绯红短披风
+  box(-12.5,coatTop,25,17,4.5,bodyGrad,ink,1.45);
+  const flap=2.2*sway;
+  shape(c,[-12,-6,12,-6,15+flap,12,4+flap*.6,14.5,-4+flap*.3,12.5,-14+flap*.7,14],tint(c,-13,-5,14,14,'#e85258','#ad2432','#571019'),ink,1.45);
+  pen(-4,-2,-5+flap*.4,11,'#ff9473',1.05);pen(4,-2,5+flap*.4,11,'#6d1620',1.05);
+ }else if(id===4){
+  // 顾星：靛紫科研长衣
+  shape(c,[-12.5,coatTop,12.5,coatTop,15,coatBot+3.5,8,coatBot+2,0,coatBot+4,-8,coatBot+2,-15,coatBot+3.5],bodyGrad,ink,1.5);
+  pen(-6,-3,-7.5,coatBot+2,'#8f78db',1.05);pen(6,-3,7.5,coatBot+2,'#261b47',1.05);
+ }else{
+  // 唐梨：暖金折褶灯塔斗篷
+  const wave=1.6*sway;
+  shape(c,[-14,-7,14,-7,17+wave,11.5,9+wave*.5,13.5,0,12,-9+wave*.4,13.5,-17+wave,11.5],bodyGrad,ink,1.55);
+  pen(-6,-4,-8+wave*.3,11,'#ffe096',1.15);pen(0,-5,wave*.2,11.5,'#784114',1.2);pen(6,-4,8+wave*.3,11,'#8d4f17',1.1);
+ }
+ // 双臂（背视肩线 + 抬手与射击后坐）
+ for(const i of [-1,1]){
+  const rightArm=i>0;
+  c.save();c.translate(i*12.5,-4);
+  c.rotate(i*(-.22-(rightArm?.42*punch:0)-1.45*lift)+aimX*(rightArm?.22:.08));
+  box(-4.2,-2,8.4,13.2,3.8,limbGrad,ink,1.4);
+  box(-4.5,-2.5,9,4.6,2.2,pale,ink,1.1);
+  box(-3.9,7.8,7.8,5.4,2.4,'#162332',ink,1.25);
+  c.restore()
+ }
+ // 角色专属背包（背影视角最核心的辨识层）
+ if(id===0){
+  // 江澜：航标背包 + 背带 + 发光罗盘条
+  pen(-8,-7,-6,7,'#0d2030',2.2);pen(8,-7,6,7,'#0d2030',2.2);
+  box(-9.5,-5.5,19,14.5,3.5,tint(c,-10,0,10,0,'#2c4d63','#172d3d','#0c1924'),ink,1.45);
+  box(-6.8,-3,13.6,8,2,'#264152',ink,1);
+  pen(-4.5,1.2,4.5,1.2,pale,1.8);box(-2.5,-9,5,4.2,1.2,'#0d1e2b',pale,.9);
+  spot(c,0,-10.2,2.1,1.6,pale);
+ }else if(id===1){
+  // 秦叔：双压气罐背包 + 阀门
+  for(const i of [-1,1]){
+   box(i*5.2-4,-6.5,8.4,15,3.8,tint(c,i*5.2-4,0,i*5.2+4,0,'#ffd27a','#c77a28','#643810'),ink,1.4);
+   box(i*5.2-2.6,-8.6,5.2,3,1,'#7d8b96',ink,1);
+   pen(i*5.2-2.8,1.5,i*5.2+2.8,1.5,'#4a2a0f',1.5);
+  }
+  box(-9.5,-1.5,19,4.2,1.2,'#34424d',ink,1.1);
+ }else if(id===2){
+  // 沈青：白绿十字医疗药箱
+  box(-9.5,-5.5,19,14.5,3.2,tint(c,-10,0,10,0,'#f6fffb','#cce5dc','#84ab9e'),ink,1.45);
+  box(-4.2,-8,8.4,3.1,1.1,'#3a6357',ink,1);
+  pen(-4.2,1.8,4.2,1.8,'#18b888',2.8);pen(0,-2.4,0,6.0,'#18b888',2.8);
+ }else if(id===3){
+  // 阿烁：双肩热成像翼
+  for(const i of [-1,1]){
+   c.save();c.translate(i*10.5,-5.5);c.rotate(i*(.28+.05*sway));
+   shape(c,[0,-2,i*11,-9,i*13,1,i*6,6,0,4],tint(c,0,-8,i*12,4,'#ff8c59','#4c5a6c','#1a2533'),ink,1.25);
+   pen(i*3,-1,i*10,-4.5,pale,1.4);c.restore()
+  }
+  box(-6.5,-4.5,13,9.5,2.4,'#25303d',ink,1.2);spot(c,0,0,2.4,2.4,'#ff9152',ink,.9);
+ }else if(id===4){
+  // 顾星：悬浮三棱核心背包
+  box(-8,-4.5,16,12.5,3,'#231b3d',ink,1.35);
+  const fY=1.2*sin(t*4.5);
+  c.save();c.translate(0,fY);
+  shape(c,[0,-9.5,7.5,2.5,-7.5,2.5],tint(c,-7,-9,8,3,'#f0dcff','#8c63e8','#3c2478'),ink,1.2);
+  c.save();c.globalCompositeOperation='lighter';NightSky.halo(c,0,-1.5,11,'#c79aff',.68);c.restore();
+  c.restore();
+  pen(-5.5,5.5,5.5,5.5,pale,1.3);
+ }else{
+  // 唐梨：背负声呐灯笼
+  box(-8,-5,16,13,3.2,'#4f2d14',ink,1.35);
+  c.save();c.translate(0,1.4);
+  box(-5.2,-4.5,10.4,9.8,3.6,tint(c,-5,0,5,0,'#fff8d6','#ffc857','#b86919'),ink,1.25);
+  c.save();c.globalCompositeOperation='lighter';NightSky.halo(c,0,.4,11,'#ffd97a',.62);c.restore();
+  pen(-5.2,.4,5.2,.4,'#693812',1.2);c.restore();
+ }
+ // 颈部与躯干两侧立体边缘光（紧贴肩臂轮廓，不浮到头部）
+ c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.42;
+ pen(-13.5,9,-12.5,-4,'#ffd89e',1.15);
+ pen(13.5,9,12.5,-4,'#84eeff',1.15);
+ c.restore();
+ // 颈部与后脑（完整背影，无五官，重点突出发型、帽后冠与领口立体光影）
+ box(-9,-8,18,4.2,2,shade,ink,1.1);
+ c.translate(aimX*1.6,-15.5-raise*.45);c.rotate(aimX*.14+.025*bob);
+ if(id===0){
+  // 江澜：深色发脚 + 大檐帽后冠
+  spot(c,0,1.5,13.2,11.5,hair,ink,1.55);
+  shape(c,[-15.5,-3,-16.8,-10.5,-11,-16.5,11,-16.5,16.8,-10.5,15.5,-3],tint(c,-15,-17,15,-3,'#4a6a8a','#1d3650','#0e1d30'),ink,1.65);
+  box(-14.2,-5.5,28.4,4.8,1.8,'#102438',ink,1.2);
+  pen(-12.5,-3.1,12.5,-3.1,'#ffc658',1.6);
+  pen(-7,-13,7,-13,'#9ec6de',1.1);
+ }else if(id===1){
+  // 秦叔：安全帽后壳 + 宽护目镜绑带
+  spot(c,0,2,12.8,10.2,hair,ink,1.5);
+  c.beginPath();c.ellipse(0,-3.5,14.8,12.5,0,PI,tau);c.closePath();
+  c.fillStyle=tint(c,-14,-15,14,-3,'#ffd466','#f29f24','#99550c');c.fill();
+  c.lineWidth=1.6;c.strokeStyle=ink;c.stroke();
+  box(-16,-4.8,32,4.4,1.8,'#d97d16',ink,1.3);
+  box(-14.5,-8.5,29,3.2,1.2,'#263038',ink,1);
+  pen(-10,-12,10,-12,'#fff0a8',1.2);
+ }else if(id===2){
+  // 沈青：马尾 + 护士帽后背
+  spot(c,0,-1.5,13.5,12.5,hair,ink,1.55);
+  shape(c,[-12,-10,12,-10,13.5,-16.5,-13.5,-16.5],tint(c,-12,-16,12,-10,'#ffffff','#d8f5ea','#97c9ba'),ink,1.45);
+  pen(-3,-13.2,3,-13.2,'#19a87e',2);pen(0,-16,0,-10.5,'#19a87e',2);
+  shape(c,[-4,4,4,4,5.5+sway*.8,16,0,18.5,-5.5+sway*.8,16],hair,ink,1.45);
+  box(-4.2,3,8.4,2.8,1.2,'#74f2c9',ink,.9);
+ }else if(id===3){
+  // 阿烁：高马尾（随风甩动）
+  spot(c,0,-1.5,13.6,12.5,hair,ink,1.55);
+  const pony=2.1*sway;
+  box(-4.2,-13,8.4,3.4,1.4,pale,ink,1);
+  shape(c,[-5,-10,5,-10,8+pony,4,2+pony*1.2,9.5,-3+pony,5,-7+pony*.7,9],tint(c,-5,-10,8,9,'#4b3d57',hair,'#14101a'),ink,1.5);
+  pen(-2,-7,2+pony*.5,2,'#ff8c52',1.2);
+ }else if(id===4){
+  // 顾星：双发髻 + 星辉发带
+  spot(c,0,-1.5,13.5,12.4,hair,ink,1.55);
+  for(const i of [-1,1]){
+   spot(c,i*12.5,-9.5,6.4,6.4,tint(c,i*12.5-6,-15,i*12.5+6,-4,'#52447a',hair,'#14142b'),ink,1.45);
+   pen(i*8.5,-6,i*11,-11,pale,1.8);
+  }
+  pen(-10,-3,10,-3,pale,1.6);
+ }else{
+  // 唐梨：暖金毛领绒线帽 + 顶球
+  spot(c,0,2.5,12.8,10,hair,ink,1.45);
+  box(-14,-13.5,28,12.5,6,tint(c,-14,-13,14,-1,'#ffbe5c','#c9781b','#733c09'),ink,1.55);
+  for(let i=-9;i<=9;i+=4.5)pen(i,-11.5,i,-3.5,'#874712',1.1);
+  box(-15.5,-3.2,31,5.8,2.6,tint(c,-15,-3,15,2,'#fff8e6','#e8dec3','#a89b7c'),ink,1.4);
+  spot(c,0,-16,4.8,4.2,'#fff6dc',ink,1.35);
+ }
+ // 头部弧面边缘光：左上暖灯 #ffd89e、右侧冷雾 #84eeff
  c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.38;
- pen(-12,11,-13,-2,'#ffc783',1.1);pen(12,10,12,-3,'#87eaff',1.1);
- pen(-10,-10,-7,-15,'#ffdca0',.85);pen(9,-11,11,-8,'#b7f4ff',.85);c.restore();
+ c.beginPath();c.arc(0,-2,13.1,PI*1.08,PI*1.38);c.strokeStyle='#ffd89e';c.lineWidth=1.1;c.stroke();
+ c.beginPath();c.arc(0,-2,13.1,PI*1.62,PI*1.92);c.strokeStyle='#84eeff';c.lineWidth=1.1;c.stroke();
+ c.restore();
  c.restore()
 }
 // 从防线向路口出击。机体、地面弹着、尾焰分别有自己的投影和衰减。

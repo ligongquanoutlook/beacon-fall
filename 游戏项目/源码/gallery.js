@@ -121,7 +121,7 @@ function crewRange(root,icon,people,d,who,chapter,sound=()=>{}){
 }
 
 // 世界首领和无尽尸潮均使用所选章末的战场。各章独立记录首领击退次数。
-function eventCard(d,icon,c,event){
+function eventCard(d,icon,c,event,extra=''){
   const V=Voyage,W=V.W,L=V.lootKit,m=W.realms[c],book=V.X.charts[c],boss=event==='king';
   const times=d.watch.kings[c],gift=W.crown(c,times),open=W.permitted(d,m.area,event),reward=L.titles[gift.school]+L.slots[gift.slot];
   return `<section class="brief frontier" style="--a:${book.color}">
@@ -138,6 +138,7 @@ function eventCard(d,icon,c,event){
       <p>${boss?(gift.q===4?'✦ '+W.legends[gift.school].join(' · '):'每逢第 3 次胜利必得传说装备'):'失守或暂停撤离时带回全部已获奖励。'}</p>
       <span>◆ ${L.gemName(m.school*5+Number(boss))} ×${boss?3:1}　·　星砂 +${boss?10+2*c:3}</span>
     </div>
+    ${extra}
     <button class="primary" id="specialStart" ${open?'':'disabled'}>${icon(open?boss?'skull':'wave':'lock')}${!open?'先守住第 '+(m.area+1)+' 关':boss?'挑战世界首领 · 15 波':'迎战无尽尸潮'}</button>
     ${boss?`<button class="outline" id="trialGiant">${icon('play')}首领试演</button>`:''}
     <button id="mainSite" class="textact">${icon('map')}返回${V.route[m.area].name}</button>

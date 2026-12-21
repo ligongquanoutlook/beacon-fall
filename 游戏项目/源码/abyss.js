@@ -1,7 +1,7 @@
 // 一章三层。保持世界首领记录独立，旧版胜场同样可以唤醒遗珍。
 const Abyss=(()=>{
  'use strict';
- const floors=['','暗流','断崖','海沟'],scale=[1,1.35,1.95,2.85];
+ const floors=['','暗流','断崖','海沟'],scale=[1,1,1.24,1.52];
  const weather=[
    ['暴雨','bolt','#80dfff','雷电、雾笛 +25%','火雨 −12%', ['arc','siren'], 'meteor'],
    ['暴雪','snow','#bef7ff','冰潮、漩涡 +25%','机群 −12%', ['frost','rift'], 'drone'],
@@ -68,8 +68,8 @@ const Abyss=(()=>{
  }
  const power=(g,i)=>g.keepsake?.i===i?g.keepsake.value:0;
  function wave(g){
-   if(power(g,0))g.shield=Math.min(100,g.shield+power(g,0));
-   if(power(g,4))g.hp=Math.min(g.max,g.hp+power(g,4))
+   if(power(g,0))g.shield=Math.max(g.shield,Math.min(160,g.shield+power(g,0)));
+   if(power(g,4))g.healWall(power(g,4),true)
  }
  return {floors,scale,weather,skies,relics,stars,rank,item,equip,restore,allowed,reward,power,rate,wave}
 })();

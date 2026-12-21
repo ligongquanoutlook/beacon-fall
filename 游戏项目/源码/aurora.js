@@ -15,7 +15,7 @@ const forms=[
  ['双生焰旋','两股火旋风分开推进，同时命中时叠加伤害。'],
  ['万钧坍缩','末段引爆两侧引力井，随后持续牵引。'],
  ['霜隼天幕','交叉扫射后，冰雾中的敌人再受一次追击。'],
- ['沧海回响','末段击退更强，护盾提升至 30 点。']
+ ['沧海回响','末段击退更强，护盾提升至 22 点。']
 ];
 list.forEach((a,i)=>{[a.title,a.detail]=forms[i]});
 const evolved=(g,a,k)=>a.pair.every(n=>g.skills[n]+Number(k===n)>=5);
@@ -82,7 +82,7 @@ function echo(g,k,z,base,r){
   return
  }
  if(k==='siren'){
-   const old=g.shield;g.shield=Math.min(100,old+16);
+   const old=g.shield;g.shield=Math.max(old,Math.min(160,old+16));
    g.contributions.siren??={hits:0,kills:0,boss:0,time:0,repair:0,shield:0};
    g.contributions.siren.shield+=g.shield-old;
    for(const t of g.active())if(g.covers(t))t.kick=Math.max(t.kick,t.kind==='b'?67:760);
@@ -145,7 +145,7 @@ function pulse(g,f,j){
     const air=(id===4&&j||id===5&&j===1)?g.wing.assist(f,j,a.beats[j]):null;
     hits++;g.damage(z,power*scale*added,src,a.key,air)
  }
- if(id===5&&hits&&last){let old=g.shield;g.shield=Math.min(100,old+(f.evolved?22:10));g.contributions[a.key]??={hits:0,kills:0,boss:0,time:0,repair:0,shield:0};g.contributions[a.key].shield+=g.shield-old}
+ if(id===5&&hits&&last){let old=g.shield;g.shield=Math.max(old,Math.min(160,old+(f.evolved?22:10)));g.contributions[a.key]??={hits:0,kills:0,boss:0,time:0,repair:0,shield:0};g.contributions[a.key].shield+=g.shield-old}
  g.emit('superhit',{a,j,z:{...p,size:0},last,hits})
 }
 function step(g,dt){

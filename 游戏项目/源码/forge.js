@@ -39,7 +39,7 @@ function trigger(g,event,z){
  const s=g.sigil;if(!s)return;
  const a=s.power;
  if(event==='wave'&&s.id===0){
-   const old=g.shield;g.shield=Math.min(160,g.shield+a);
+   const old=g.shield;g.shield=Math.max(old,Math.min(160,old+a));
    if(g.shield>old)stamp(g,null,'护盾 +'+(g.shield-old))
  }else if(event==='horn'&&s.id===1){
    for(const u of g.active())g.control(u,'siren',0,a);
@@ -47,7 +47,7 @@ function trigger(g,event,z){
  }else if(event==='entry'&&s.id===5&&z.kind==='c'&&!z.lamp){
    z.lamp=true;z.reveal=Math.max(z.reveal,a);stamp(g,z,'显形')
  }else if(event==='kill'&&s.id===4&&g.kills%30===0&&g.hp<g.max&&g.hp>0){
-   const restored=Math.min(a,g.max-g.hp);g.hp+=restored;stamp(g,null,'修复 +'+restored)
+   const restored=g.healWall(a,true);if(restored>0)stamp(g,null,'修复 +'+restored)
  }else if(event==='kill'&&s.id===7&&g.kills%20===0&&g.heroCD>0){
    g.heroCD=Math.max(0,g.heroCD-a);stamp(g,null,'队长技 −'+a+' 秒')
  }else if(event==='arc'&&s.id===8)stamp(g,z,'额外传导')
@@ -116,10 +116,13 @@ const count=(arr,id)=>arr.filter(n=>n===id).length;
 const reserved=(v,id)=>Math.max(...plans(v).map(p=>p?count(p.socket,id):0));
 const canMerge=(v,id)=>valid(id,29)&&id%5<4&&v.gems[id]>=3&&v.gems[id]-3+count(v.socket,id)>=reserved(v,id);
 const names=['火雨流','雷电流','冰控流','首领战'];
+const tacSchools=['meteor','arc','frost','drone','rift','siren'];
+const validTactics=t=>!!t&&typeof t==='object'&&!Array.isArray(t)&&['focused','free'].includes(t.mode)&&tacSchools.includes(t.primary)&&tacSchools.includes(t.secondary)&&t.primary!==t.secondary;
+const copyTactics=t=>validTactics(t)?{mode:t.mode,primary:t.primary,secondary:t.secondary}:null;
 function snapshot(d,name){
- const v=d.vault;
+ const v=d.vault,tac=copyTactics(d.tactics);
  return {name,team:d.team.slice(),trinkets:d.team.map(i=>d.pact.trinkets[i]),worn:v.worn.slice(),socket:v.socket.slice(),
-   mod:d.mod,tower:d.tower,paths:d.paths.slice(),...(d.currents?{currents:d.currents.slice()}:{}),runes:d.attune.runes.slice(),relic:d.attune.relic,seal:v.seal??-1,...(v.keepsake===undefined?{}:{keepsake:v.keepsake})}
+   mod:d.mod,tower:d.tower,paths:d.paths.slice(),...(d.currents?{currents:d.currents.slice()}:{}),...(tac?{tactics:tac}:{}),runes:d.attune.runes.slice(),relic:d.attune.relic,seal:v.seal??-1,...(v.keepsake===undefined?{}:{keepsake:v.keepsake})}
 }
 function stock(v,p){
  const gems=v.gems.slice();
@@ -132,7 +135,7 @@ function usable(d,p){
  return p&&textOK(p.name)&&Array.isArray(p.team)&&p.team.length<=2&&new Set(p.team).size===p.team.length&&p.team.every(id=>d.staff.includes(id))&&
    vector(p.trinkets,p.team.length,2)&&p.trinkets.every((a,i)=>a!==2||d.pact.stars[p.team[i]]>=2)&&
    valid(p.mod,Math.min(5,done))&&valid(p.tower,2)&&(!p.tower||d.up.post>=[1,3,5][p.tower])&&
-   vector(p.paths,3,1)&&(p.currents===undefined||vector(p.currents,3,1))&&vector(p.runes,6,2)&&p.runes.every(n=>n*5<=2*done)&&valid(p.relic,5,-1)&&(p.relic<0||done>=5)&&
+   vector(p.paths,3,1)&&(p.currents===undefined||vector(p.currents,3,1))&&(p.tactics===undefined||validTactics(p.tactics))&&vector(p.runes,6,2)&&p.runes.every(n=>n*5<=2*done)&&valid(p.relic,5,-1)&&(p.relic<0||done>=5)&&
    (p.keepsake===undefined||B.rank(d,p.keepsake)>0)&&valid(p.seal,9,-1)&&(p.seal<0||seal(d,p.seal).rank>0)&&vector(p.worn,3,v.seq)&&vector(p.socket,3,29,-1)&&
    p.worn.every((id,i)=>id?v.bag.some(o=>o.id===id&&o.slot===i):p.socket[i]===-1)&&!!stock(v,p)
 }
@@ -152,12 +155,18 @@ function apply(d,i){
  d.team=p.team.slice();p.team.forEach((id,j)=>d.pact.trinkets[id]=p.trinkets[j]);
  d.mod=p.mod;d.tower=p.tower;d.paths=p.paths.slice();
  if(p.currents)d.currents=p.currents.slice();else delete d.currents;
+ if(p.tactics)d.tactics=copyTactics(p.tactics);
  d.attune={runes:p.runes.slice(),relic:p.relic};
  if(p.keepsake===undefined)delete v.keepsake;else v.keepsake=p.keepsake;
  if(p.seal<0)delete v.seal;else v.seal=p.seal;
  return true
 }
-const active=(d,p)=>!!p&&JSON.stringify(snapshot(d,p.name))===JSON.stringify(p);
+const active=(d,p)=>{
+ if(!p)return false;
+ const s=snapshot(d,p.name);
+ if(p.tactics===undefined)delete s.tactics;
+ return JSON.stringify(s)===JSON.stringify(p)
+};
 function restore(d,x){
  const v=d.vault,bad=()=>{throw Error('战印或流派预设无效')};
  if(x.seal!==undefined){if(!seal(d,x.seal)?.rank)bad();v.seal=x.seal}
@@ -167,7 +176,7 @@ function restore(d,x){
    if(p===null)return null;
    if(!usable(d,p))bad();
    const {name,team,trinkets,worn,socket,mod,tower,paths,runes,relic,seal}=p;
-   return {name,team,trinkets,worn,socket,mod,tower,paths,...(p.currents?{currents:p.currents.slice()}:{}),runes,relic,seal,...(p.keepsake===undefined?{}:{keepsake:p.keepsake})}
+   return {name,team,trinkets,worn,socket,mod,tower,paths,...(p.currents?{currents:p.currents.slice()}:{}),...(p.tactics?{tactics:copyTactics(p.tactics)}:{}),runes,relic,seal,...(p.keepsake===undefined?{}:{keepsake:p.keepsake})}
  })
 }
 return {recordName:textOK,options,perks,seal,wear,resist,trigger,amp,pin,toggle,fee,canAim,reroll,finish,names,plans,used,protectedId,reserved,canMerge,snapshot,record,erase,apply,active,restore}

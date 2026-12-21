@@ -18,6 +18,15 @@ function academyView({d,who,partner,tab,icon,people}){
         <strong>${lock?'二星解锁':on?'卸下':hired?'佩戴':'待招募'}</strong>
       </button>`
     }).join('');
+    const bs=V.bookSmeltInfo(d),curDust=d.dust||0,allBookDust=bs.have*bs.dustPerBook;
+    const bookSmelt=bs.unlocked
+      ?`<section class="smeltCard ready"><div class="smeltHead"><b>${icon('dust')}日志军需熔炼</b><span>1 日志 → ${bs.dustPerBook} 星砂</span></div>
+        <p>全部 ${bs.total} 名英雄已满 30 级 · 当前持有 ${bs.have} 本训练日志（全部熔炼可得 <strong>${allBookDust} 星砂</strong>）</p>
+        <div class="smeltBtns"><button type="button" data-smelt-book="1" ${bs.have<1||curDust+bs.dustPerBook>9999999?'disabled':''}>熔炼 ×1 <small>+${bs.dustPerBook} 星砂</small></button>
+        <button type="button" data-smelt-book="5" ${bs.have<5||curDust+bs.dustPerBook*5>9999999?'disabled':''}>熔炼 ×5 <small>+${bs.dustPerBook*5} 星砂</small></button>
+        <button type="button" class="primary" data-smelt-book="${Math.max(1,bs.have)}" ${bs.have<1||curDust+allBookDust>9999999?'disabled':''}>全部熔炼 <small>+${allBookDust} 星砂</small></button></div></section>`
+      :`<section class="smeltCard locked"><div class="smeltHead"><b>${icon('dust')}日志军需熔炼</b><span>满级英雄 ${bs.maxed} / ${bs.total}</span></div>
+        <p>全部 6 名英雄均升至 30 级后解锁，可将溢出训练日志按 <strong>1 本 → ${bs.dustPerBook} 星砂</strong> 熔炼回收。</p></section>`;
     return {tabs,stars,content:`<div class="studyCard" id="levelCard">
       <div class="studyLine"><b>${p.name}　Lv.${s.lv} <small>/ 30</small></b><span>${icon('book')} 训练日志 × ${d.pact.books}</span></div>
       <div class="rankMeter"><i style="width:${s.progress*100}%"></i></div>
@@ -30,6 +39,7 @@ function academyView({d,who,partner,tab,icon,people}){
     </div>
     <div class="studyLine"><h3>英雄专属</h3><span>${nextTier} · 可选一件</span></div>
     <div class="ownItems">${items}</div>
+    ${bookSmelt}
     <p class="studyNote">胜利获经验和一本训练日志。专属随英雄出战，三件小队装备全队共用。</p>`}
   }
   const mate=V.crew[partner],pair=P.join(who,partner),b=P.sheet(d,partner),total=s.stars+b.stars;
@@ -43,7 +53,7 @@ function academyView({d,who,partner,tab,icon,people}){
       <div class="bondStats"><span>基础伤害 ${pair.base}</span><span>范围 ${pair.r}</span><span>羁绊加成 +${tier*15}%</span></div>
     </div>
     <div class="studyRow"><button id="peekDuo">${icon('play')}试演羁绊</button><button id="makeDuo" ${!can||active?'disabled':''}>${active?'当前阵容':can?'编队 · '+p.name+'领队':'招募两人后编队'}</button></div>
-    <p class="studyNote">两人出战自动联手。开战 3 秒后首次触发，此后每 14 秒一次。合计星数越高，联手伤害越高，取最高一档。</p>`}
+    <p class="studyNote">两人出战自动联手。开战 3 秒后首次触发，此后每 14 秒一次。合计星数越高，联手伤害越高，取最高一档。联手伤害随双方英雄等级与局内等级成长。</p>`}
 }
 function duetShow(root,icon,people,d,who,partner,c,giant=false,sound=()=>{}){
   const V=Voyage,P=V.P,$=k=>root.querySelector(k);

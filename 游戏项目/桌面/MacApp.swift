@@ -53,17 +53,76 @@ private final class FogJournal {
     }
 }
 
+private final class FogSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let htmlData: Data
+
+    init(htmlData: Data) {
+        self.htmlData = htmlData
+    }
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url else {
+            urlSchemeTask.didFailWithError(NSError(domain: "FogPort", code: 400, userInfo: nil))
+            return
+        }
+        let path = url.path
+        if path.isEmpty || path == "/" || path == "/index.html" {
+            let headers: [String: String] = [
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Length": "\(htmlData.count)",
+                "Cache-Control": "no-store"
+            ]
+            if let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
+                urlSchemeTask.didReceive(resp)
+                urlSchemeTask.didReceive(htmlData)
+                urlSchemeTask.didFinish()
+                return
+            }
+        }
+        if let resp = HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "0"]) {
+            urlSchemeTask.didReceive(resp)
+            urlSchemeTask.didFinish()
+        } else {
+            urlSchemeTask.didFailWithError(NSError(domain: "FogPort", code: 404, userInfo: nil))
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+}
+
 private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let journal = FogJournal()
     private var window: NSWindow!
     private var webView: WKWebView!
+    private var splashLabel: NSTextField!
+    private var userController: WKUserContentController!
+    private var schemeHandler: FogSchemeHandler?
+    private var bootTimer: Timer?
+    private var hasLoaded = false
     private var isPlaying = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenus()
+        guard let htmlData = loadHTMLData() else {
+            let alert = NSAlert()
+            alert.messageText = "找不到游戏资源"
+            alert.informativeText = "应用包内缺少 FogPort.html，请重新下载完整安装包。"
+            alert.alertStyle = .critical
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
+        schemeHandler = FogSchemeHandler(htmlData: htmlData)
         setupWindow()
         loadGame()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func loadHTMLData() -> Data? {
+        let htmlURL = Bundle.main.url(forResource: "FogPort", withExtension: "html")
+            ?? Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("雾港尸潮.html")
+        guard FileManager.default.fileExists(atPath: htmlURL.path) else { return nil }
+        return try? Data(contentsOf: htmlURL)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -152,7 +211,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
 
         let verTag = (Bundle.main.object(forInfoDictionaryKey: "FogPortTag") as? String)
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
-            ?? "V19.5"
+            ?? "V20.0"
 
         window = NSWindow(
             contentRect: frame,
@@ -160,25 +219,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             backing: .buffered,
             defer: false
         )
-        window.title = "雾港尸潮  ·  穿云机群   \(verTag)"
+        window.title = "雾港尸潮  ·  战术潮汐   \(verTag)"
         window.minSize = NSSize(width: 388, height: 540)
         window.backgroundColor = NSColor(calibratedRed: 5.0 / 255.0, green: 20.0 / 255.0, blue: 31.0 / 255.0, alpha: 1.0)
         window.collectionBehavior = [.fullScreenPrimary]
         window.delegate = self
 
-        let userController = WKUserContentController()
+        userController = WKUserContentController()
         userController.add(self, name: "fogMac")
-        let bootScript = WKUserScript(
-            source: journal.bootstrapScript(),
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
-        )
-        userController.addUserScript(bootScript)
+        injectBootstrap()
 
         let config = WKWebViewConfiguration()
         config.userContentController = userController
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        if let handler = schemeHandler {
+            config.setURLSchemeHandler(handler, forURLScheme: "fogport")
+        }
 
         webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
         webView.autoresizingMask = [.width, .height]
@@ -186,23 +242,60 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
 
-        window.contentView?.addSubview(webView)
+        splashLabel = NSTextField(labelWithString: "雾 港 尸 潮    /    正在接入防线")
+        splashLabel.font = NSFont.boldSystemFont(ofSize: 18)
+        splashLabel.textColor = NSColor(calibratedRed: 251.0 / 255.0, green: 175.0 / 255.0, blue: 94.0 / 255.0, alpha: 1.0)
+        splashLabel.alignment = .center
+        splashLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        if let content = window.contentView {
+            content.addSubview(webView)
+            content.addSubview(splashLabel)
+            NSLayoutConstraint.activate([
+                splashLabel.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+                splashLabel.centerYAnchor.constraint(equalTo: content.centerYAnchor)
+            ])
+        }
         window.makeKeyAndOrderFront(nil)
     }
 
+    private func injectBootstrap() {
+        userController.removeAllUserScripts()
+        let bootScript = WKUserScript(
+            source: journal.bootstrapScript(),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        userController.addUserScript(bootScript)
+    }
+
     private func loadGame() {
-        let htmlURL = Bundle.main.url(forResource: "FogPort", withExtension: "html")
-            ?? Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("雾港尸潮.html")
-        guard FileManager.default.fileExists(atPath: htmlURL.path) else {
-            let alert = NSAlert()
-            alert.messageText = "找不到游戏资源"
-            alert.informativeText = "应用包内缺少 FogPort.html，请重新下载完整安装包。"
-            alert.alertStyle = .critical
-            alert.runModal()
-            NSApp.terminate(nil)
-            return
+        hasLoaded = false
+        splashLabel.isHidden = false
+        bootTimer?.invalidate()
+        bootTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: false) { [weak self] _ in
+            guard let self = self, !self.hasLoaded else { return }
+            self.presentLoadError("页面加载超过 15 秒未响应。请确认系统版本为 macOS 12 及以上，或尝试重新加载。")
         }
-        webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
+        guard let url = URL(string: "fogport://play/") else { return }
+        webView.load(URLRequest(url: url))
+    }
+
+    private func presentLoadError(_ detail: String) {
+        bootTimer?.invalidate()
+        let alert = NSAlert()
+        alert.messageText = "游戏加载异常"
+        alert.informativeText = detail
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "重新加载")
+        alert.addButton(withTitle: "退出")
+        if alert.runModal() == .alertFirstButtonReturn {
+            injectBootstrap()
+            loadGame()
+        } else {
+            isPlaying = false
+            NSApp.terminate(nil)
+        }
     }
 
     // MARK: - WKScriptMessageHandler
@@ -215,6 +308,27 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             let ok = journal.store(raw)
             if !ok {
                 webView.evaluateJavaScript("document.getElementById('diskWarning')&&(document.getElementById('diskWarning').hidden=false);", completionHandler: nil)
+            }
+        } else if type == "export", let raw = body["raw"] as? String {
+            let suggested = (body["name"] as? String) ?? "雾港存档.json"
+            DispatchQueue.main.async { [weak self] in
+                guard let win = self?.window else { return }
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = suggested
+                panel.canCreateDirectories = true
+                panel.beginSheetModal(for: win) { result in
+                    guard result == .OK, let dest = panel.url, let data = raw.data(using: .utf8) else { return }
+                    do {
+                        try data.write(to: dest, options: .atomic)
+                        self?.webView.evaluateJavaScript("document.getElementById('saveNote')&&(document.getElementById('saveNote').textContent='已导出存档文件。');", completionHandler: nil)
+                    } catch {
+                        let alert = NSAlert()
+                        alert.messageText = "导出存档失败"
+                        alert.informativeText = error.localizedDescription
+                        alert.alertStyle = .warning
+                        alert.runModal()
+                    }
+                }
             }
         } else if type == "event", let msg = body["msg"] as? String {
             switch msg {
@@ -232,6 +346,28 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
 
     // MARK: - WKNavigationDelegate & WKDownloadDelegate
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        hasLoaded = true
+        bootTimer?.invalidate()
+        splashLabel.isHidden = true
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let nsErr = error as NSError
+        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled { return }
+        presentLoadError("离线页面未能启动：\(error.localizedDescription)")
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        let nsErr = error as NSError
+        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled { return }
+        presentLoadError("游戏界面加载失败：\(error.localizedDescription)")
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        presentLoadError("渲染进程意外中断，点击重新加载可恢复游戏（已结算进度已自动保存）。")
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if navigationAction.shouldPerformDownload {
             decisionHandler(.download)
@@ -241,7 +377,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             decisionHandler(.cancel)
             return
         }
-        if scheme == "file" || scheme == "about" || scheme == "data" || scheme == "blob" {
+        if scheme == "fogport" || scheme == "file" || scheme == "about" || scheme == "data" || scheme == "blob" {
             decisionHandler(.allow)
         } else {
             decisionHandler(.cancel)

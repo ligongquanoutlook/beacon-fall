@@ -326,9 +326,9 @@ const HarborArt=(()=>{
       rect(0,658,W,8,'#4ae6ff55');rect(0,662,W,2,'#92fbff');
       for(let i=0;i<=W;i+=46)glow(i,660,32,'#5effff66')
     }
-    for(const x of [32,448]){
+    if(g.up.post)for(const x of [32,448]){
       rect(x-13,656,26,46,'#0a1924');rect(x-10,658,20,38,'#324c57');rect(x-6,658,12,13,'#641b1d');
-      if(g.up.post)tower(x,g,time);
+      tower(x,g,time);
       const on=.65+.34*Math.sin(time*6);c.save();c.globalAlpha=on;glow(x,661,34,'#ff3725d2');rect(x-5,659,10,7,'#ff5534');rect(x-3,660,6,2,'#ffe297');c.restore()
     }
   }
@@ -427,14 +427,38 @@ const HarborArt=(()=>{
           add('sigilRise',hub.x,hub.y,.72,{color:col,k:e.k,rank:e.rank,label:e.action});
           burst(hub.x,hub.y,4+3*e.rank,col,107);break
         }
-        case 'dent':{const q=Harbor.F.point(z);burst(q.x,q.y,6,Harbor.F.types[e.k].color,105);break}
+        case 'vcoreStart':{
+          const q=Harbor.F.vpoint(z),col=Harbor.F.types[e.k].color;
+          add('halo',q.x,q.y,.42,{r:46,color:col});burst(q.x,q.y,8,col,120);break
+        }
+        case 'dent':{
+          const q=e.vanguard?Harbor.F.vpoint(z):Harbor.F.point(z);
+          burst(q.x,q.y,6,Harbor.F.types[e.k].color,105);break
+        }
         case 'shatter':case 'disrupt':{
-          const q=e.type==='shatter'?Harbor.F.point(z):p;
-          add('breakMark',q.x,q.y,.53,{k:e.k});burst(q.x,q.y,19,'#96ffda',200);
+          const q=e.type==='shatter'?(e.vanguard?Harbor.F.vpoint(z):Harbor.F.point(z)):p;
+          const nx=Math.max(70,Math.min(W-70,q.x));
+          add('breakMark',q.x,q.y,.53,{k:e.k});burst(q.x,q.y,e.vanguard?15:19,'#96ffda',e.vanguard?180:200);
           if(e.type==='shatter'){
-            freeze=Math.max(freeze,.048);jolt=Math.max(jolt,6);
-            add('num',q.x,q.y-22,.85,{label:'破阵 +55%',size:20,color:'#8effdc'})
-          }else add('num',q.x,q.y-18,.68,{label:'断链',size:16,color:'#96ffda'});
+            const amp=e.amp||55;
+            freeze=Math.max(freeze,e.vanguard?.038:.048);jolt=Math.max(jolt,e.vanguard?4.5:6);
+            add('num',nx,q.y-22,.85,{label:(e.vanguard?'破核 +':'破阵 +')+amp+'%',size:e.vanguard?18:20,color:'#8effdc'})
+          }else add('num',nx,q.y-18,.68,{label:'断链',size:16,color:'#96ffda'});
+          break
+        }
+        case 'tacticalBreak':{
+          if(!e.refilled&&e.refills<2&&e.progress>0){
+            burst(240,660,7,'#7cf6ff',115);
+            add('num',240,642,.72,{label:'破核充能 '+e.progress+'/3',size:14,color:'#8df8ff'})
+          }
+          break
+        }
+        case 'wardRefill':{
+          jolt=Math.max(jolt,3.5);
+          add('sigil',240,658,.78,{r:98,color:'#7afff0'});
+          add('ascend',240,662,.86,{color:'#86fff4',high:true});
+          burst(240,658,24,'#86fff4',205);
+          add('num',240,618,.98,{label:'潮盾充能 +1',size:20,color:'#94fff7'});
           break
         }
         case 'unseal':{
@@ -494,7 +518,7 @@ const HarborArt=(()=>{
           if(p){burst(p.x,p.y,6,'#ffdc82',115);add('num',p.x,p.y-14,.52,{label:'撞击',size:13,color:'#ffe499'})}
           break
         }
-        case 'edict':add('edictMark',p.x,p.y,.8,{k:e.k});jolt=4;break;
+        case 'edict':add('edictMark',p.x,p.y,.8,{k:e.k});jolt=Math.max(jolt,e.vanguard?2.5:4);break;
         case 'emblem':{
           const a=xy(e.a),b=xy(e.b),color=e.kind==='gold'?Voyage.X.schools[Vault.family[e.id]][2]:paint.dye(e.id);
           add('circuit',a.x,a.y,.32,{tx:b.x,ty:b.y,color,id:e.id});break
@@ -540,13 +564,20 @@ const HarborArt=(()=>{
           add('ascend',240,653,.86,{color:col,high:true});
           if(e.id===0||e.id===3)for(let i=0;i<3;i++)add('echo',240,683,.83,{age:-i*.12,rank:2,color:col,high:true});
           if(e.id===1||e.id===2)for(let j=1;j<8;j++)add('sigil',j*60,657,.78,{r:38,color:col});
+          if(e.timed){
+            freeze=Math.max(freeze,.034);jolt=Math.max(jolt,4.5);
+            add('sigil',240,642,.74,{r:118,color:'#ffe27a'});
+            add('halo',240,646,.52,{r:132,color:'#ffd466'});
+            burst(240,648,22,'#ffe58c',210);
+            add('num',240,594,.96,{label:'时机技 +'+(e.ampPct||25)+'% · 冷却−'+(e.cdRefund||4)+'s',size:17,color:'#ffe894'})
+          }
           break
         }
         case 'mend':burst(240,667,15,'#69ffbd',156);break;
         case 'fusion':add('ascend',240,660,1.22,{color:Voyage.fusions[e.id].color,high:true});break;
         case 'link':{
           const col=Voyage.fusions[e.id].color;
-          const r={net:112,orbit:82,thaw:124,solar:108,hail:108,abyss:105}[e.id];
+          const r={net:112,orbit:104,thaw:124,solar:108,hail:108,abyss:105,plasma:128,squall:126,rime:112,glaze:122,graviton:102}[e.id]||108;
           add('combine',p.x,p.y,1.02,{color:col,id:e.id,r});
           burst(p.x,p.y,16,col,185);break
         }

@@ -137,12 +137,13 @@
     el.title=document.fullscreenElement?'退出全屏':'全屏';el.setAttribute('aria-label',el.title)
   });
   const art=HarborArt.init($('field')), panel=$('panel');
-  let demo=null,game=null,rate=1,fastAllowed=false,modal='',acc=0,banner=0,cue=0,lastSim=0,prevKey='',hold=0;
-  function canFast(area,hunt,event,floor){
+  let demo=null,game=null,rate=1,fastAllowed=false,fastLockTip='首次通关本关后解锁 2× 倍速',modal='',acc=0,banner=0,cue=0,lastSim=0,prevKey='',hold=0;
+  function canFast(area,hunt,tier,event,floor){
     if(floor)return Voyage.B.stars(stats,Math.floor(area/5),floor)>0;
     if(event==='king')return (stats.watch?.kings?.[Math.floor(area/5)]||0)>0;
     if(event==='depth')return (stats.watch?.peak||0)>=15;
-    if(hunt)return (stats.hunts?.[area]||0)>0;
+    if(hunt)return (stats.hunts?.[area]||0)>tier;
+    if(tier>0)return (stats.ranks?.[area]||0)>tier;
     return (stats.stars?.[area]||0)>0
   }
   function syncSpeed(){
@@ -150,7 +151,7 @@
     txt('speed',rate+'×');
     b.setAttribute('aria-disabled',String(!fastAllowed));
     b.style.opacity=fastAllowed?'':'.48';
-    const tip=fastAllowed?'切换速度（1× / 2×）':'首次通关本关后解锁 2× 倍速';
+    const tip=fastAllowed?'切换速度（1× / 2×）':fastLockTip;
     b.title=tip;b.setAttribute('aria-label',tip)
   }
   const format=s=>String(s).padStart(2,'0');
@@ -211,11 +212,18 @@
   }
   function pathPreview(live=false,index=0,level=6){
     arm();tone(460,670,.1);
+    const locked=live&&!!game?.lockedPaths;
     const focus=live?Math.max(0,Harbor.R.keys.indexOf(game.choices.find(k=>Harbor.R.keys.includes(k)))):index;
     const leave=()=>{close();if(live){resetPickFrame=true;choices()}};
-    overlay('pathPanel',head('元素流派','<div class="quickBook">'+audioButton+'<button id="exitPath" aria-label="关闭" class="icon-btn">'+icon('close')+'</button></div>')+'<div id="pathView"></div>');
+    overlay('pathPanel',head(locked?'元素流派 · 本局已锁定':'元素流派','<div class="quickBook">'+audioButton+'<button id="exitPath" aria-label="关闭" class="icon-btn">'+icon('close')+'</button></div>')+
+      (locked?'<p class="pathLockNote">'+icon('lock')+'本局流派分支已在战前锁定，仅作试演查阅，不可局内更换。</p>':'')+
+      '<div id="pathView"></div>');
     $('exitPath').onclick=leave;
     demo=pathShow($('pathView'),icon,Harbor.R.paths(live?game:stats),paths=>{
+      if(locked){
+        tone(220,180,.09,.032,'triangle');leave();
+        hint('本局流派分支已锁定，请在战前首页图谱调整',2.4);return
+      }
       const dest=live?game:stats;
       dest.paths=paths.slice(0,3);
       if(live||paths.slice(3).some(Boolean)||dest.currents)dest.currents=paths.slice(3);
@@ -289,26 +297,29 @@
       if(which==='enemies'){
         const units=Object.entries(ENEMY).filter(([k])=>k!=='b').map(([k,z])=>[k,z.name,z.tip,0]);
         Voyage.route.forEach((r,i)=>units.push(['b',r.boss,r.tactic,i]));
-        $('guide').innerHTML='<details class="ability"><summary style="--tone:#78ffe0">'+icon('skull')+'潮化行者 · 第 3 波起</summary>'+Harbor.D.breeds.map(([n,t,c],j)=>'<div class="row"><canvas width="148" height="148" id="breed-'+j+'"></canvas><div><h3 style="color:'+c+'">'+n+'</h3><p>'+t+'</p></div></div>').join('')+'</details><details class="ability"><summary style="--tone:#ffc26b">'+icon('skull')+'先锋与首领号令</summary><p>点先锋集火。对应元素命中可切断连线 3 秒。点首领旁的潮核临时集火，锁定主攻削 1 格，克制命中削 2 格，每 0.42 秒可触发一次。4 秒内击碎三格，周围敌人眩晕，首领受到的伤害提高 35%，持续 3 秒。</p>'+F.types.map((r,i)=>'<p><b style="color:'+r.color+'">'+r.name+' · 弱'+F.glyph(i)+'</b>'+r.unit+'。'+r.move+'发动后，'+r.spell+'。</p>').join('')+'</details>'+units.map(([k,t,p],i)=>'<div class="row"><canvas width="148" height="148" id="face-'+i+'"></canvas><div><h3>'+t+'</h3><p>'+p+'</p></div></div>').join('');
+        $('guide').innerHTML='<details class="ability"><summary style="--tone:#78ffe0">'+icon('skull')+'潮化行者 · 第 3 波起</summary>'+Harbor.D.breeds.map(([n,t,c],j)=>'<div class="row"><canvas width="148" height="148" id="breed-'+j+'"></canvas><div><h3 style="color:'+c+'">'+n+'</h3><p>'+t+'</p></div></div>').join('')+'</details><details class="ability"><summary style="--tone:#ffc26b">'+icon('skull')+'先锋与首领号令</summary><p>常规波先锋进场后会亮起 3 格战术核心，首领蓄力会亮起 5 格潮核（均限时 3.5 秒）。防线安全时主炮会自动转火破核（也可随时手点提前集火）：主攻命中削 1 格，克制元素削 2 格。击碎先锋核可封锁连线 5 秒、震慑周围并易伤 55%；击碎首领潮核可破阵眩晕并增伤 55% 持续 4 秒。每次破核、破阵或破甲返还雾笛与队长技 2 秒冷却，累计 3 次自动为潮盾充能 +1。</p>'+F.types.map((r,i)=>'<p><b style="color:'+r.color+'">'+r.name+' · 弱'+F.glyph(i)+'</b>'+r.unit+'。'+r.move+'发动后，'+r.spell+'。</p>').join('')+'</details>'+units.map(([k,t,p],i)=>'<div class="row"><canvas width="148" height="148" id="face-'+i+'"></canvas><div><h3>'+t+'</h3><p>'+p+'</p></div></div>').join('');
         Harbor.D.breeds.forEach((_,i)=>HarborArt.portrait($('breed-'+i),'w',0,false,i));
         units.forEach(([k,t,p,area],i)=>HarborArt.portrait($('face-'+i),k,area));return
       }
       const items=[
-        ['bolt','技能图谱','首页可逐级试演六系技能。3 级激活分支，5 级强化，6 级终潮。战斗中选卡时也可以换分支。'],
-        ['sun','战区天气','普通战役第 3 波起天气强化两系伤害 10%。深渊以当前层的天气为准。'],
-        ['skull','第 15 波 · 甲壳','首领降至 70% 生命时披甲 4.5 秒，减伤 22.5%。克制属性能击破甲壳，3 秒内增伤 18%。怒涛和极夜未及时破甲会召来两名疾行者。剩余 30% 生命时甲壳碎裂，至少有 2 秒增伤。'],
-        ['crown','队长自动','点战场上方王冠切换自动或手动。自动时也能点头像提前释放，潮盾仍由你决定。'],
+        ['burst','战术定向与战地抉择','出战前可在「战术核心」选定主系与辅系（定向构筑：局内仅出两系与 4 项通用强化），或切回自由模式（六系全开）。第 3 关起关闭新手保姆发牌，流派分支本局锁定。每局第 5、10、11 波前弹出「战地抉择」，在两张带收益与代价的规则卡中二选一，本局永久生效。'],
+        ['crown','潮汐契约','守住第 5 关「北岬灯塔」后解锁（10 条条款，满约 20 潮位；前线 5 关内或回潮试炼生效，无尽与试演不启用）。认定上限：主线红潮 8 · 怒涛/回潮/首领红潮 14 · 极夜/首领怒涛/世界首领/深渊 20。带约通关与满血三星解耦：残血守住也按三星保底并享 130% + 认定潮位×6% 资源倍率与契约星砂（1/潮位）；六系独立记录最高潮位，每突破 1 级新潮位额外奖励 +3 星砂。'],
+        ['dust','军需熔炼','防线三设施（脉冲塔、防波闸门、减速带）或科研三设施（光能增幅、声波调校、追踪算法）全部满 20 级后解锁，可将溢出零件（300 → 5 星砂）或溢出芯片（8 → 5 星砂）定向熔炼回收。'],
+        ['bolt','技能图谱','首页可逐级试演并预选六系分支。3 级激活分支，5 级强化，6 级终潮。开战后本局流派分支锁定，仅可只读查阅。'],
+        ['sun','战区天气','普通战役第 3 波起天气强化两系伤害 35%、压制一系伤害 25%。深渊以当前层的天气为准（+25% / −12%）。'],
+        ['skull','第 15 波 · 甲壳','首领降至 70% 与 30% 生命时披甲（减伤 65%）。克制属性能立即击破甲壳，进入 4.5 秒破甲增伤 55%。怒涛和极夜未及时破甲会召来疾行者增援。'],
+        ['crown','队长自动与时机技','点战场上方王冠切换自动或手动。在核心蓄力、破阵易伤或首领冲击倒计时期间手动释放队长技（点头像或按 Q），触发「时机技」：本次效果 +25% 并立即返还 4 秒冷却。'],
         ['star','终潮与混搭','六系技能升到 6 级，自动获得终潮招式。两件同系搭配一件指定副系装备，主攻每命中 12 次触发混搭技。首页点「技能图谱 → 终潮与混搭」查看配装。'],
-        ['map','长夜航线','10 章共 50 关，点地图上方的章节名可选章。每站守住 15 波。结算满血得三星（资源 130%、芯片额外 +1、装备高品率上浮、25% 概率多掉 1 颗宝石与 45% 掉额外星砂）；半血及以上得二星（100% 标准收益、必掉宝石、20% 掉额外星砂）；半血以下得一星（重守 70% 收益、仅保底出传说/暗金、50% 掉宝石）。重玩保留最高星数。'],
+        ['map','长夜航线','10 章共 50 关，点地图上方的章节名可选章。每站守住 15 波。结算满血得三星（资源 130%、芯片额外 +1、装备高品率上浮、25% 概率多掉 1 颗宝石与 45% 掉额外星砂）；半血及以上得二星（100% 标准收益、必掉宝石、20% 掉额外星砂）；半血以下得一星（重守 70% 收益、仅保底出传说/暗金、50% 掉宝石）。重玩保留最高星数；首次通关该关或该难度后解锁 2× 倍速。'],
         ['again','三星扫荡','主线每关与深渊每层满血三星后开放扫荡，各自拥有 3 次免费次数；用完后每次消耗 1 张扫荡券。扫荡按三星收益发放（不掉扫荡券），远征箱和保底照常累积；手动通关各模式可按星级概率掉落扫荡券。'],
         ['mark','射程与强化','尸群走过前 10% 路段后自动开火。铁衣抗晕，胀爆者灼烧后失去冰抗，晶甲卫受冻时电抗减半。选卡 15 秒后随机强化，查阅配方、流派时暂停。'],
         ['up','成长训练','每次主线首通，基础攻击 +2，耐久 +3，获得 2 点专精。点地图上的基础攻击可加点或免费重置。基础训练每两关开放一级，额外增加 1 点基础攻击。'],
         ['star','星痕觉醒','每 5 级专精更换战斗外观。10、20 级额外强化技能。研究所的「符文神器」可预览各档效果、装配符文和神器。同系 3 件装备触发套装技。装备与孔中同系宝石各计 1 件，2 件增伤 8%，4 件对首领额外 +12%，6 件开启暗金特效。'],
-        ['moon','夜战补给','击退第 10 波首领，自动恢复 35% 耐久。第 11 至 15 波每波升一级，可触发终极进化。'],
-        ['burst','元素流派','首页「技能图谱 → 流派分支」或强化时点「流派」。六系各有两个分支，3 级启用，5 级强化，6 级满阶。配方进化和双技能融合仍可同时触发。'],
-        ['skull','精英与回潮','怒涛奇数波、极夜与回潮每波出现精英。铁脊受击三次或被鸣笛破甲。奔袭会冲刺，感电和受冻可拦下它。孢心治疗同伴，灼烧可压制。回潮按最高通关据点强化旧关，胜利额外获得 6 星砂。'],
+        ['moon','夜战补给','击退第 10 波首领，自动恢复 20% 耐久并追加 1 次换牌。第 11 至 15 波每波升一级，可触发终极进化。'],
+        ['burst','元素流派','首页「技能图谱 → 流派分支」预选六系路线。每系各有两个分支，3 级启用，5 级强化，6 级满阶；进入战斗后锁定本局分支。配方进化和双技能融合仍可同时触发。'],
+        ['skull','精英与回潮','怒涛奇数波、极夜与回潮每波出现精英。铁脊受击 5 次或被鸣笛破甲，破甲后易伤 35%。奔袭会冲刺，感电和受冻可拦下它。孢心治疗同伴，灼烧可压制。回潮按最高通关据点强化旧关，胜利额外获得 6 星砂。'],
         ['star','超级融合','两项技能都达到 3 级会自动融合，双 5 级触发三次进化。首页可免费试演。'+Harbor.N.list.map(a=>a.name+' → '+a.title+' · '+a.pair.map(k=>Harbor.R.short[Harbor.R.keys.indexOf(k)]).join('＋')).join('　')],
-        ['link','融合技能','两项搭配的技能各升至 2 级，自动获得额外能力。切换到技能融合可试演六种组合。'],
+        ['link','融合技能','任意两系基础技能各升至 2 级，自动解锁对应双系融合技（共 11 种，覆盖其余全部非超级融合配对）。切换到技能融合可逐一试演。'],
         ['crown','队长专属技','在「英雄」中选择一名出战队员担任队长。点击战场下方头像或按 Q 释放专属技。'],
         ['dust','装备与宝石','每次通关都得一只远征箱。同关每 3 箱至少史诗，每 10 箱必出暗金，自动锁定。传说 +3 可用 60 星砂重铸为暗金。点地图上的装备宝石领取首通自选补给。达到稀有品质后，护镜能带技能进场，护腕改变技能效果，徽章增强对首领的伤害。'],
         ['star','传说词条','每个流派都有独立的传说效果。任意部位穿上该系传说装备，获得对应技能后会自动触发。同名词条不叠加。'],
@@ -321,8 +332,8 @@
         ['team','英雄觉醒','队长决定主攻和左塔，副手驻守右塔。建造脉冲塔后启用共鸣。守住第 5、15、30 关，或随队获胜 3、9、18 次自动突破。传说词条每 8 次主攻触发，同系仅触发一次。'],
         ['wave','特别挑战','守住每章最后一关后，前往挑战。世界首领首次击退必得传说装备。无尽尸潮每 5 波累积一份奖励，暂停后可撤离结算。'],
         ['skull','首领挑战','守住据点后可挑战该站的三位首领，分别在第 5、10、15 波出现。最终宝箱至少稀有。'],
-        ['mark','点选集火','点击僵尸优先攻击它。再点或点空地恢复自动攻击。防线耐久归零即失守。'],
-        ['horn','自动雾笛与潮盾','雾笛自动震退尸群、破甲，优先打断首领冲击。深海共振可缩短冷却并提高伤害。潮盾每局一次，点击或按空格，防线免伤 5 秒。'],
+        ['mark','智能火控与点选','防线自动索敌按「贴墙急救 → 金盾护卫 → 蓄力核心 → 愈合/唤群 → 前排」智能转火。需要微操时点击任意目标即可优先集火，再点或点空地恢复智能自动。防线耐久归零即失守。'],
+        ['horn','自动雾笛与充能潮盾','雾笛自动震退尸群、破甲，优先打断首领冲击。潮盾初始 1 次（点击或按空格防线免伤 3.5 秒）；局内累计破核、破阵或破甲每满 3 次自动再充能 1 次（每局最多额外充 2 次），每次破核同步返还雾笛与队长技 2 秒冷却。'],
         ['box','补给与进化','补给三选一，集齐配方自动进化。技能每局重选，结算后手册保留进化记录。'],
         ['team','出战与建设','通关后到「英雄」招募队员，最多两人同行。零件建防线，芯片升科技，核心装备每次可带一件。'],
         ['save','战役存档','结算后保存进度。放弃本局或刷新会结束当前战斗。换设备前，请在地图右上角导出战役存档。']
@@ -340,6 +351,11 @@
   function home(){
     desktopEvent('idle');
     close();leaveCamp();game=null;FogportVisual.reset();$('scene').hidden=true;$('home').hidden=false;document.body.classList.remove('ingame');
+    const step=Voyage.progress(stats);
+    const deck=document.querySelector('.mainDeck'),lab=document.querySelector('.labHome');
+    if(deck)deck.hidden=step<1;
+    if($('abyssHome'))$('abyssHome').hidden=step<5;
+    if(lab)lab.hidden=step<5;
     $('high').hidden=!stats.best&&state.ok;
     $('high').innerHTML=icon('trophy')+'最高击退 '+stats.best+'　·　成功撤离 '+stats.won+' 次';
     if(state.recovered){$('high').hidden=false;$('high').textContent='已从上次备份恢复进度'}
@@ -353,7 +369,9 @@
     leaveCamp();desktopEvent('playing');
     close();arm();art.reset();FogportVisual.reset();pickLevel=-1;prevKey='';banner=0;cue=0;
     $('home').hidden=true;$('scene').hidden=false;document.body.classList.add('ingame');
-    fastAllowed=canFast(area,hunt,event,floor);rate=1;syncSpeed();game=new Game(Date.now(),true,area,stats,{hunt,tier,event,trial,floor});
+    fastAllowed=canFast(area,hunt,tier,event,floor);
+    fastLockTip=floor?'首次通关本层深渊后解锁 2× 倍速':event==='king'?'首次击退本区世界首领后解锁 2× 倍速':event==='depth'?'无尽模式守满 15 波后解锁 2× 倍速':tier>0?'首次通关本关「'+Voyage.tiers[tier].name+'」后解锁 2× 倍速':'首次通关本关后解锁 2× 倍速';
+    rate=1;syncSpeed();game=new Game(Date.now(),true,area,stats,{hunt,tier,event,trial,floor});
     $('stage').dataset.zone=game.mission.scene;
     $('stage').style.setProperty('--sector',game.chapter?Voyage.X.charts[game.chapter].color+'12':'transparent');
     const lead=game.leader;
@@ -367,7 +385,10 @@
     txt('siteName',floor?'深渊 · '+Voyage.B.floors[floor]+' · '+game.weather.name:event==='king'?Voyage.W.realms[game.chapter].name:event?'无尽尸潮':game.mission.name);
     txt('district',floor?game.weather.plus+'　'+game.weather.minus:event?Voyage.X.charts[game.chapter].name+'　·　'+(event==='king'?'世界首领':'无尽挑战'):format(area+1)+' 关　·　'+(hunt?'首领挑战':game.mission.place));
     $('field').setAttribute('aria-label',game.mission.name+'，点选僵尸集火，点空地取消');
-    $('battleParty').innerHTML=stats.team.map(i=>camp.people(i)).join('')+'<small>'+Voyage.mods[game.mod].name+'</small>';
+    const K=Voyage.K,tcfg=game.tactics.cfg,rawClv=game.contract?.level||0,effClv=game.contract?.effectiveLevel||0;
+    const tacTag=K.isDirected(tcfg)?'定向 · '+K.meta[tcfg.primary].name+'＋'+K.meta[tcfg.secondary].name:'自由 · 六系全开';
+    const conTag=rawClv?(rawClv>effClv?' · 契约 '+effClv+' 认定('+rawClv+')':' · 契约 '+effClv+' 潮位'):'';
+    $('battleParty').innerHTML=stats.team.map(i=>camp.people(i)).join('')+'<small>'+Voyage.mods[game.mod].name+' · '+tacTag+conTag+'</small>';
     $('notice').hidden=true;$('cue').hidden=true;
     stageList();
     consume();syncGear();hud();art.draw(game,0);FogportVisual.frame(game,0,0,art.frozen);
@@ -408,31 +429,56 @@
     const members=p.seats.map((s,i)=>'<span>'+Voyage.crew[p.actors[i]].name+' Lv.'+s.lv+' · '+s.stars+' 星'+(s.item?' · '+s.item.name:'')+'</span>').join('');
     const paths=Harbor.R.keys.filter(k=>game.skills[k]>=3).map(k=>'<span>'+icon(SKILLS[k].icon)+Harbor.R.name(game,k)+'</span>').join('');
     const chorus=game.chorus?'<span>'+SKILLS[game.chorus].name+' · 套装共鸣 × '+game.chimes+'</span>':'';
-    const f=game.front,report=f.allowed?'<span>'+icon('shield')+'封锁先锋 '+f.silenced+' / '+f.leaders+'</span>'+
-      (f.casts?'<span>破阵 '+f.broken+' 次 · 蓄力中击退 '+f.stopped+' 次 · 号令发动 '+f.escaped+' 次</span>':''):'';
+    const f=game.front,report=f.allowed?'<span>'+icon('shield')+'封锁先锋 '+f.silenced+' / '+f.leaders+(f.vcasts?' · 先锋破核 '+f.vbroken+' / '+f.vcasts:'')+'</span>'+
+      (f.casts?'<span>首领破阵 '+(f.broken-f.vbroken)+' 次 · 蓄力中击退 '+f.stopped+' 次 · 号令发动 '+f.escaped+' 次</span>':''):'';
+    const tact=game.breakTotal?'<span style="color:#86fff4">✦ 破核/破甲 '+game.breakTotal+' 次 · 潮盾回充 '+game.wardRefills+' / 2</span>':'';
+    const K=Voyage.K,C=Voyage.C,tcfg=game.tactics?.cfg,rawClv=game.contract?.level||0,effClv=game.contract?.effectiveLevel||0;
+    const planTag=tcfg?'<span style="color:#9fe8ff">'+(K.isDirected(tcfg)?'定向 · '+K.meta[tcfg.primary].name+'＋'+K.meta[tcfg.secondary].name:'自由 · 六系全开')+'</span>':'';
+    const contractLog=rawClv?'<span style="color:#ffbe70">✦ 潮汐契约 · '+(rawClv>effClv?'认定 '+effClv+' / 已选 '+rawClv:effClv)+' 潮位（'+game.contract.active.map(id=>C.byId[id]?.name).filter(Boolean).join(' / ')+'）</span>':'';
+    const decLog=(game.tactics?.picked||[]).map(id=>K.byId[id]).filter(Boolean).map(d=>'<span style="color:'+d.color+'">✦ 抉择 · '+d.name+'（'+d.short+'）</span>').join('');
     const morph=game.morph.all.map(s=>'<span style="color:'+s.color+'">'+icon(s.icon)+(s.awakened?Vault.M.forms[s.i].name:s.name)+' · '+Vault.M.tiers[s.tier]+' ×'+s.casts+(s.gold?'　觉醒 ×'+s.echoes:'')+'　追加伤害 '+s.damage+'</span>').join('');
     const sigil=game.sigil?'<span style="color:'+game.sigil.color+'">'+icon(game.sigil.icon)+game.sigil.name+' '+game.sigil.rank+' 阶 · 触发 '+game.sigil.count+' 次</span>':'';
     const effect=['pyro','volt','chill','boss'].filter(k=>game.outfit.stats[k]>0).map(k=>'<span>'+Vault.labels[k]+' +'+game.outfit.stats[k]+'%'+(game.pierce[k]?' · 生效 '+game.pierce[k].count+' 次':'')+'</span>').join('');
     const deep=(game.keepsake?'<span>'+icon(game.keepsake.icon)+game.keepsake.name+' '+game.keepsake.rank+' 阶</span>':'')+(game.weather?'<span>'+icon(game.weather.icon)+game.weather.name+' · '+game.weather.plus+' · '+game.weather.minus+'</span>':'');
     const final=Object.entries(game.surge.casts).map(([k,n])=>'<span style="color:'+SKILLS[k].color+'">✦ '+Harbor.D.by[k].name+' ×'+n+'</span>').join('');
     const mixed=game.surge.mix?'<span>混搭 · '+game.surge.mix.combo+' ×'+game.surge.rounds+'</span>':'';
-    const auto=game.leader>=0?'<span>队长技 · 自动 '+game.autoOrders+' 次 · 手动 '+(game.orders-game.autoOrders)+' 次</span>':'';
+    const auto=game.leader>=0?'<span>队长技 · 自动 '+game.autoOrders+' 次 · 手动 '+(game.orders-game.autoOrders)+' 次'+(game.timingCasts?' · 时机技 '+game.timingCasts+' 次':'')+'</span>':'';
     const superLog=game.nova.open.map(a=>'<span style="color:'+a.color+'">'+(game.nova.forms.has(a.key)?'三次进化 · '+a.title:'超级融合 · '+a.name)+' ×'+(game.nova.counts[a.key]||0)+'</span>').join('')+Object.entries(game.nova.echoCounts).map(([k,n])=>'<span style="color:#ffc568">'+Vault.eclipses[Vault.family.indexOf(k)][0]+' ×'+n+'</span>').join('');
-    return '<div class="gains">'+superLog+(game.sky&&game.wave>=3?'<span>'+game.sky.name+' · '+game.sky.label+' +10%</span>':'')+(game.star.broke?'<span>击穿甲壳 ×'+game.star.broke+'</span>':'')+Object.entries(game.star.counts).map(([k,n])=>'<span>传说 · '+Harbor.R.legends[Harbor.R.keys.indexOf(k)].name+' ×'+n+'</span>').join('')+auto+final+mixed+deep+morph+sigil+effect+report+duo+members+paths+chorus+forms+tokens().map(([s,v])=>'<span><i style="color:'+s.color+'">'+icon(s.icon)+'</i>'+s.name+' '+v+(typeof v==='number'?skillPips(s,v):'')+'</span>').join('')+'</div>'
+    return '<div class="gains">'+planTag+contractLog+decLog+superLog+(game.sky&&game.wave>=3?'<span>'+game.sky.name+' · '+game.sky.label+' +35% / '+game.sky.weakLabel+' −25%</span>':'')+(game.star.broke?'<span>击穿甲壳 ×'+game.star.broke+'</span>':'')+Object.entries(game.star.counts).map(([k,n])=>'<span>传说 · '+Harbor.R.legends[Harbor.R.keys.indexOf(k)].name+' ×'+n+'</span>').join('')+tact+auto+final+mixed+deep+morph+sigil+effect+report+duo+members+paths+chorus+forms+tokens().map(([s,v])=>'<span><i style="color:'+s.color+'">'+icon(s.icon)+'</i>'+s.name+' '+v+(typeof v==='number'?skillPips(s,v):'')+'</span>').join('')+'</div>'
   }
   function pause(){
     if(!game||modal||game.status!=='playing')return;
     overlay('pause',head(game.mission.name,'<div class="quickBook">'+btn('pauseBook','技能图鉴','recipeBtn','book')+audioButton+'</div>')+
       '<p>第 '+game.turn+' / '+(game.event==='depth'?'∞':game.waves.length)+' 波　·　已坚守 '+duration(game.clock)+'　·　击退 '+game.kills+'</p>'+
-      '<p>守卫 Lv.'+Voyage.X.growth(stats).level+'　基础攻击 '+Voyage.X.growth(stats).attack+'　潮行者生命 '+Harbor.health('w',game.wave,game.area,game.trialArea,game.scale)+(game.up.post?'　·　'+Voyage.towers[game.tower].name+'塔 Lv.'+game.up.post:'')+'</p>'+(game.event==='depth'?'<p>已守 '+game.passed+' 波 · 可带回 '+Math.floor(game.passed/5)*3+' 星砂和 '+Math.floor(game.passed/5)+' 颗宝石</p>':'')+breakdown()+gains()+'<p class="partyinfo">'+(stats.team.map(i=>Voyage.crew[i].name).join(' · ')||'防线自动守卫')+'　/　'+Voyage.mods[game.mod].name+'</p><p class="partyinfo">'+stats.vault.worn.filter(Boolean).map(id=>Vault.title(Vault.locate(stats.vault,id))).join(' · ')+'</p><div class="panelactions">'+btn('resume','继续防守','primary','play')+
+      '<p>守卫 Lv.'+Voyage.X.growth(stats).level+'　基础攻击 '+Voyage.X.growth(stats).attack+'　潮行者生命 '+Harbor.health('w',game.wave,game.area,game.trialArea,game.scale,game.tier,game.hardMode)+(game.up.post?'　·　'+Voyage.towers[game.tower].name+'塔 Lv.'+game.up.post:'')+'</p>'+(game.event==='depth'?'<p>已守 '+game.passed+' 波 · 可带回 '+Math.floor(game.passed/5)*3+' 星砂和 '+Math.floor(game.passed/5)+' 颗宝石</p>':'')+breakdown()+gains()+'<p class="partyinfo">'+(stats.team.map(i=>Voyage.crew[i].name).join(' · ')||'防线自动守卫')+'　/　'+Voyage.mods[game.mod].name+'</p><p class="partyinfo">'+stats.vault.worn.filter(Boolean).map(id=>Vault.title(Vault.locate(stats.vault,id))).join(' · ')+'</p><div class="panelactions">'+btn('resume','继续防守','primary','play')+
       '<div class="dual">'+(game.event==='depth'?'':btn('restart','重新开始'))+btn('quit',game.event==='depth'?'撤离并结算':game.event?'退出挑战':'放弃并返回地图')+'</div></div>');
     $('pauseBook').onclick=()=>showBook('fusions');
     $('resume').onclick=close;
-    if($('restart'))$('restart').onclick=()=>start(game.area,game.hunt,game.tier,game.event,game.trial,game.floor);
-    $('quit').onclick=()=>{
+    let armedId='',armedTimer=0;
+    const armConfirm=(el,warnText,originText,action)=>{
+      if(!el)return;
+      el.onclick=()=>{
+        if(armedId===el.id){clearTimeout(armedTimer);armedId='';action();return}
+        clearTimeout(armedTimer);
+        for(const id of ['restart','quit']){
+          const other=$(id);
+          if(other&&other.dataset.origin){other.textContent=other.dataset.origin;other.style.borderColor='';other.style.color=''}
+        }
+        el.dataset.origin=originText;armedId=el.id;
+        el.textContent=warnText;el.style.borderColor='#ff925e';el.style.color='#ffd8a8';
+        tone(250,200,.08,.032,'triangle');
+        armedTimer=setTimeout(()=>{
+          if(armedId===el.id&&$(el.id)===el){el.textContent=originText;el.style.borderColor='';el.style.color='';armedId=''}
+        },3200)
+      }
+    };
+    armConfirm($('restart'),'再次点击确认重开','重新开始',()=>start(game.area,game.hunt,game.tier,game.event,game.trial,game.floor));
+    const quitOrigin=game.event==='depth'?'撤离并结算':game.event?'退出挑战':'放弃并返回地图';
+    const quitWarn=game.event==='depth'?'再次点击确认撤离':'再次点击确认放弃';
+    armConfirm($('quit'),quitWarn,quitOrigin,()=>{
       if(game.event==='depth'){game.status='retired';end()}
       else toCamp(game.floor?11:game.event==='king'?9:0)
-    }
+    })
   }
   function description(k,v){
     if(k==='boost'){
@@ -445,7 +491,9 @@
     if(k==='meteor'||k==='rift')t=t.replace(/半径扩大至 (\d+)/,(_,n)=>'半径扩大至 '+Math.round(k==='rift'?n*(game.outfit.special===k?1.14:1):game.radius(k,n)));
     if(k==='rift')t=t.replace('牵引 2 秒','牵引 '+(2+.3*game.awake.rift.p)+' 秒');
     if(k==='frost'&&game.outfit.special===k)t=t.replace('2.3 秒','2.8 秒');
-    if(k==='drone')t=t.replace(/0\.(59|38|32|30|28) 秒/g,(_,n)=>(n*.01*game.droneRate).toFixed(2)+' 秒');
+    const cdRate=game.skillCdRate||1;
+    if(k==='drone')t=t.replace(/0\.(59|52|48|38|36|32|31|30|28|26) 秒/g,(_,n)=>(n*.01*game.droneRate*cdRate).toFixed(2)+' 秒');
+    if(['frost','meteor','rift'].includes(k)&&cdRate!==1)t=t.replace(/每 (\d+(?:\.\d+)?) 秒/g,(_,n)=>'每 '+(+n*cdRate).toFixed(1).replace(/\.0$/,'')+' 秒');
     if(['meteor','arc','drone','frost','rift'].includes(k)){
       const amount=x=>Math.round(game.rated(+x,k));
       return t.replace(/(\d+) → (\d+)|(\d+)(?= 伤害)|伤害 (\d+)(?=。)/g,(_,a,b,z,last)=>last?'伤害 '+amount(last):z?amount(z):amount(a)+' → '+amount(b))
@@ -507,8 +555,10 @@
       pickLevel=game.level;pickTime=pickSeconds;pausedPick=false;lastTick=pickSeconds
     }
     hold=performance.now()+160;
-    const tip=game.lap?'无尽第 '+game.turn+' 波 · 选择一项强化':game.wave===11?'耐久已修复 · 免费换牌 +1 · 开放终极进化':game.night?'第 '+game.wave+' 波 · '+(nextForm()||'单项可升至 6 级，亮格为已学等级。'):'白天单项最高 3 级 · 第 11 波开放 4 至 6 级';
-    overlay('choice',head(game.night?(game.floor?'深渊':game.trial?'回潮':Voyage.tiers[game.tier].name)+'补给':'选择强化','<div class="quickBook">'+btn('pathChoice','流派','recipeBtn','burst')+btn('choiceBook','融合配方','recipeBtn','link')+'<small>本局 '+(game.level+2)+' 级</small></div>')+
+    const noHeal=game.tactics?.mods?.noAutoHeal||game.contract?.mods?.noNightHeal;
+    const tip=game.lap?'无尽第 '+game.turn+' 波 · 选择一项强化':game.wave===11?(noHeal?'夜战开启（已禁用自动修复）· 免费换牌 +1 · 开放终极进化':'耐久已修复 · 免费换牌 +1 · 开放终极进化'):game.night?'第 '+game.wave+' 波 · '+(nextForm()||'单项可升至 6 级，亮格为已学等级。'):'白天单项最高 3 级 · 第 11 波开放 4 至 6 级';
+    const pathBtn=btn('pathChoice',game.lockedPaths?'分支已锁':'流派','recipeBtn'+(game.lockedPaths?' lockedPath':''),game.lockedPaths?'lock':'burst');
+    overlay('choice',head(game.night?(game.floor?'深渊':game.trial?'回潮':Voyage.tiers[game.tier].name)+'补给':'选择强化','<div class="quickBook">'+pathBtn+btn('choiceBook','融合配方','recipeBtn','link')+'<small>本局 '+(game.level+2)+' 级</small></div>')+
       '<div id="pickClock"><strong id="seconds"></strong><span id="autoRule"></span><button id="freezePick"></button></div>'+
       '<p>'+tip+'</p><div id="choices">'+game.choices.map(card).join('')+'</div><button id="shuffle" '+(game.redeals?'':'disabled')+'>'+icon('again')+(game.redeals?'换一批 · 剩余 '+game.redeals+' 次':'本局更换次数已用完')+'</button>');
     showCountdown();
@@ -521,11 +571,49 @@
   function takeCard(i,auto=false){
     if(modal!=='choice'||(!auto&&performance.now()<hold))return;
     const key=game.choices[i];
+    if(!key)return;
     if(game.take(key)){
       close();consume();syncGear();chime([554,740]);
       if(auto)hint('自动选择 · '+SKILLS[key].name+' '+game.skills[key]+' 级',1.6);
       hud()
     }
+  }
+  function decisions(){
+    const offer=game?.tactics?.offer||[];
+    if(!offer.length)return;
+    hold=performance.now()+180;
+    const K=Voyage.K,picked=(game.tactics.picked||[]).map(id=>K.byId[id]).filter(Boolean);
+    const cards=offer.map((item,i)=>
+      '<button type="button" class="decideCard" data-decide="'+i+'" style="--dc:'+item.color+'">'+
+        '<div class="decideTop"><i>'+icon(item.icon)+'</i><div><strong>'+item.name+'</strong><small>'+item.tag+' · 按 '+(i+1)+' 签发</small></div></div>'+
+        '<div class="decideGain"><b>收益</b><span>'+item.gain+'</span></div>'+
+        '<div class="decideCost"><b>代价</b><span>'+item.cost+'</span></div>'+
+      '</button>'
+    ).join('');
+    const hist=picked.length?'<div class="decideHistory"><small>本局已签：</small>'+picked.map(d=>'<span>'+d.name+' · '+d.short+'</span>').join('')+'</div>':'';
+    overlay('decision',head('战地抉择 · 第 '+game.wave+' 波','<small>'+picked.length+' / 3</small>')+
+      '<p class="decideLead">两项战地指令各有收益与代价，签发后<strong>本局永久生效</strong>（点击或按 1 / 2 选择）</p>'+
+      '<div id="decisionCards">'+cards+'</div>'+hist);
+    panel.querySelectorAll('.decideCard').forEach((el,i)=>el.onclick=()=>takeDecision(i))
+  }
+  function takeDecision(i){
+    if(modal!=='decision'||performance.now()<hold)return;
+    const item=game?.tactics?.offer?.[i];
+    if(!item)return;
+    if(game.decide(item.id)){
+      close();consume();syncCaptain();syncGear();chime([440,659,880]);hud();
+      if(game.status==='choosing')choices()
+    }
+  }
+  function contractRecap(c){
+    if(!c)return '';
+    const ratePct=Math.round((c.resourceRate||1)*100);
+    const title=c.capped?'潮汐契约 · 认定 '+c.level+' 潮位（已选 '+c.rawLevel+'）':'潮汐契约 · '+c.level+' 潮位通关';
+    const rec=c.newSchoolRecord
+      ?'<strong>✦ '+c.schoolName+'系新潮位纪录：'+c.prevSchool+' → '+c.level+' 潮位（首破星砂 +'+c.firstBreakDust+'）</strong>'
+      :'<span>归属 '+c.schoolName+'系 · 当前最高 '+(stats.contracts?.bySchool?.[c.school]||c.level)+' / '+Voyage.C.MAX_LEVEL+' 潮位</span>';
+    const capLine=c.capped?'<span>当前模式「'+c.tierLabel+'」，挑战更高难度可认定满额 20 潮位</span>':'';
+    return '<div class="contractRecap"><div class="crHead"><b>'+icon('crown')+title+'</b><em>收益 '+ratePct+'% · 保底三星</em></div><div class="crBody"><span>契约星砂 +'+c.dustBonus+(c.firstBreakDust?'（含首破共 +'+c.totalDust+'）':'')+'</span>'+rec+capLine+'</div></div>'
   }
   function eventEnd(r){
     const g=game,king=g.event==='king',won=g.status==='won',w=Voyage.W,L=Voyage.lootKit;
@@ -536,6 +624,7 @@
        <p>${king?won?'本区累计击退 '+stats.watch.kings[g.chapter]+' 次':'世界首领需守满 15 波。':(r.record?'刷新纪录 · ':'')+'最高 '+stats.watch.peak+' 波　·　每 5 波一份奖励'}</p>
        ${a?`<button id="expeditionDrop" class="chestReveal" style="--quality:${Voyage.grades[a.q].color}">${Salvage.prize(true)}<span><b>${Voyage.grades[a.q].name} · ${L.titles[a.school]+L.slots[a.slot]}${a.drop?'':' · 已暂存'}</b>${a.q===4?'<span>✦ '+w.legends[a.school].join(' · ')+'</span>':''}</span>${icon('chev')}</button>`:''}
        ${king&&won?curioCard(g.chapter)+camp.sealDrop(g.chapter,2):''}${r.gems?`<p class="goldPaid">◆ ${L.gemName(r.gem)} ×${r.gems}　·　星砂 +${r.dust}</p>`:''}
+       ${contractRecap(r.contract)}
        ${r.ticketDrop?`<p class="goldPaid" style="color:#8af7df">✦ 扫荡券 +${r.ticketDrop}（持有 ${stats.tickets||0} 张）</p>`:''}
        ${r.promotions}${state.ok?'':'<p>存储不可用，请在地图右上角导出进度。</p>'}
        <details class="resultstats"><summary>战斗记录 · 战斗排行</summary>${breakdown()}${gains()}</details>
@@ -572,17 +661,18 @@
       '第 '+game.wave+' 波失守。'+(hunt?Voyage.hunts[i].tip:game.night?'晶甲卫可用雾笛破甲。已获得的宝箱会带回营地。':m.tactic);
     const starName=hunt?['','残血','稳健','满血'][r.gradeStar||0]:['','一星','二星','三星'][r.gradeStar||0];
     const ratePct=Math.round((r.rate||1)*100);
-    const loot=(r.initial?'首通':won?(r.firstTier?mode+'首胜':'守卫'):'回收物资')+(won&&r.gradeStar?' · '+starName+' '+ratePct+'%':'');
+    const loot=(r.initial?'首通':won?(r.firstTier?mode+'首胜':'守卫'):'回收物资')+(r.contract?' · 契约 '+r.contract.level+' 潮位 '+ratePct+'%':won&&r.gradeStar?' · '+starName+' '+ratePct+'%':'');
     const drops=r.loot.length?'<div class="drops">'+camp.lootRows(r.loot)+'</div>':'';
     const extraDrops=[];
-    if(r.bonusDust)extraDrops.push(starName+'额外星砂 +'+r.bonusDust);
+    const bonusTag=r.contract&&r.gradeStar<3?'契约保底三星':starName;
+    if(r.bonusDust)extraDrops.push(bonusTag+'额外星砂 +'+r.bonusDust);
     if(r.ticketDrop)extraDrops.push('扫荡券 +'+r.ticketDrop+'（持有 '+(stats.tickets||0)+' 张）');
     const unlock=won&&r.firstTier&&Voyage.tiers[tier+1];
     overlay(won?'win':'loss',head(title,won&&!hunt?camp.stars(r.stars):'<small>'+game.wonWaves+' / 15 波</small>')+
       '<p>'+detail+'</p><div class="stats"><section><b>'+game.kills+'</b>击退</section><section><b>'+game.bestCombo+'</b>最高连击</section><section><b>'+duration(game.clock)+'</b>坚守时间</section></div>'+
       '<details class="resultstats"><summary>战斗排行　LV.'+(game.level+1)+' · 融合 '+game.links.size+'</summary><p>耐久 '+game.hp+' / '+game.max+'　鸣笛 '+game.horns+' 次　队长技 '+game.orders+' 次</p>'+breakdown()+gains()+'</details>'+
       '<div class="resultloot">'+loot+camp.item('parts','+'+r.parts)+camp.item('chips','+'+r.chips)+'</div>'+drops+
-      (deep&&won?curioCard(game.chapter):'')+(r.chest?camp.recap(r.chest):'')+
+      (deep&&won?curioCard(game.chapter):'')+(r.chest?camp.recap(r.chest):'')+contractRecap(r.contract)+
       (extraDrops.length?'<p class="goldPaid" style="margin-top:8px">✦ '+extraDrops.join('　·　')+'</p>':'')+r.promotions+
       (r.initial&&(i+1)%5===0?'<p class="unlock">本章已开放世界首领与无尽尸潮</p>':'')+
       (unlock?'<p class="unlock">已解锁'+(hunt?'首领挑战':'据点防守')+' · '+unlock.name+'</p>':'')+
@@ -602,7 +692,12 @@
   }
   function syncGear(){
     const list=tokens().sort((a,b)=>Number(typeof b[1]==='number')-Number(typeof a[1]==='number')),symbol=(s,v)=>typeof v==='number'?StarLibrary.glyph(Object.keys(SKILLS).find(k=>SKILLS[k]===s),v):icon(s.icon);
-    $('kit').innerHTML=list.map(([s,v])=>'<div class="kitentry"><i style="color:'+s.color+'">'+symbol(s,v)+'</i>'+s.name+'<b>'+v+'</b></div>').join('')||'<p class="empty">击退 5 只僵尸<br>获得第一份补给</p>';
+    const picked=(game.tactics?.picked||[]).map(id=>Voyage.K.byId[id]).filter(Boolean);
+    const decHtml=picked.length?'<div class="kitDecisions"><small>战地抉择 ('+picked.length+'/3)</small>'+picked.map(d=>'<div class="kitDec" style="--dc:'+d.color+'" title="收益：'+d.gain+'&#10;代价：'+d.cost+'"><i>'+icon(d.icon)+'</i><span><b>'+d.name+'</b><em>'+d.short+'</em></span></div>').join('')+'</div>':'';
+    const rawClv=game.contract?.level||0,effClv=game.contract?.effectiveLevel||0,cList=(game.contract?.active||[]).map(id=>Voyage.C.byId[id]).filter(Boolean);
+    const conHtml=rawClv?'<div class="kitContracts"><small>潮汐契约 · '+(rawClv>effClv?'认定 '+effClv+' / '+rawClv:effClv)+' 潮位</small><div class="kitConTags">'+cList.map(c=>'<span style="--cc:'+c.color+'" title="'+c.desc+'">'+c.name+' +'+c.level+'</span>').join('')+'</div></div>':'';
+    const kitList=list.map(([s,v])=>'<div class="kitentry"><i style="color:'+s.color+'">'+symbol(s,v)+'</i>'+s.name+'<b>'+v+'</b></div>').join('')||'<p class="empty">击退 5 只僵尸<br>获得第一份补给</p>';
+    $('kit').innerHTML=kitList+decHtml+conHtml;
     $('pocket').innerHTML=list.slice(0,7).map(([s,v])=>typeof v==='number'?'<button data-learned="'+Object.keys(SKILLS).find(k=>SKILLS[k]===s)+'" style="color:'+s.color+'" title="'+s.name+' '+v+' 级" aria-label="查看'+s.name+' '+v+'级">'+symbol(s,v)+v+'</button>':'<span style="color:'+s.color+'" title="'+s.name+'">'+symbol(s,v)+v+'</span>').join('')||(game.leader<0?'自动防守中':Voyage.crew[game.leader].name+' · '+Voyage.W.profiles[game.leader].shot)
   }
   $('pocket').onclick=e=>{
@@ -630,14 +725,22 @@
     $('bondHud').hidden=!g.pact.team;
     if(g.pact.team)txt('bondHud',g.pact.team.name+' · '+(g.pact.cd?Math.ceil(g.pact.cd)+' 秒':'就绪'));
     if(g.leader>=0){
-      const cmd=Voyage.commands[g.leader];
-      $('command').disabled=g.heroCD>0||!g.engaged;
-      $('command').style.setProperty('--power',100*(1-g.heroCD/g.captainPeriod)+'%');
-      txt('orderName',g.heroCD?Math.ceil(g.heroCD)+' 秒':cmd.name)
+      const cmd=Voyage.commands[g.leader],cmdBtn=$('command');
+      const winReady=g.engaged&&g.heroCD<=0&&F.inWindow(g);
+      cmdBtn.disabled=g.heroCD>0||!g.engaged;
+      cmdBtn.style.setProperty('--power',100*(1-g.heroCD/g.captainPeriod)+'%');
+      cmdBtn.style.borderColor=winReady?'#ffe27a':'';
+      cmdBtn.style.boxShadow=winReady?'0 0 14px #ffd46670, inset 0 0 12px #ffe27a38':'';
+      txt('orderName',g.heroCD?Math.ceil(g.heroCD)+' 秒':winReady?'时机 · '+cmd.name:cmd.name)
     }
-    $('horn').disabled=g.wardUsed||!g.engaged;
-    $('horn').style.setProperty('--charge',g.ward*20+'%');
-    txt('blow',g.ward>0?'免伤 '+Math.ceil(g.ward)+' 秒':g.wardUsed?'已使用':'潮盾 ×1');
+    const hornBtn=$('horn'),wardTotal=g.wardTotal||3.5;
+    hornBtn.disabled=g.wardCharges<=0||g.ward>0||!g.engaged;
+    const wardFill=g.ward>0?Math.min(100,g.ward/wardTotal*100):(g.wardCharges<=0&&g.wardRefills<2?Math.round(g.breakProgress/3*100):0);
+    hornBtn.style.setProperty('--charge',wardFill+'%');
+    const blowLabel=g.ward>0?'免伤 '+g.ward.toFixed(1)+' 秒':g.wardCharges>0?'潮盾 ×'+g.wardCharges+(g.wardRefills<2&&g.breakProgress?' · '+g.breakProgress+'/3':''):g.wardRefills<2?'破核 '+g.breakProgress+'/3':'已用尽';
+    txt('blow',blowLabel);
+    const wardTip='潮盾（空格）· 防线免伤 '+wardTotal+' 秒；剩余 ×'+g.wardCharges+'，破核充能 '+g.breakProgress+'/3（本局已回充 '+g.wardRefills+'/2）';
+    if(hornBtn.title!==wardTip){hornBtn.title=wardTip;hornBtn.setAttribute('aria-label',wardTip)}
     txt('autoBlow',g.cd?'自动雾笛 '+Math.ceil(g.cd)+'s':'自动雾笛');
     $('chain').hidden=g.combo<4||g.clock-g.lastKill>1.95;
     if(!$('chain').hidden&&$('chain').dataset.num!=g.combo){
@@ -649,17 +752,20 @@
       txt('bossName',g.bossName+(g.boss.carapace>0?' · '+Harbor.R.shell(g.area).name:g.boss.exposed>0?' · 破甲':g.boss.monarch?' · '+['','Ⅰ','Ⅱ','Ⅲ'][g.kingPhase]:g.guarded?' · 护卫':g.boss.angry?' · 狂暴':''));
       $('bossHp').style.transform='scaleX('+g.boss.hp/g.boss.max+')'
     }
-    const f=g.front,danger=$('danger');
-    danger.classList.toggle('edict',!!f.core);
-    if(f.core){
-      const i=f.core.k;
+    const core=F.activeCore(g),danger=$('danger');
+    danger.classList.toggle('edict',!!core);
+    if(core){
+      const i=core.k,span=Math.max(.01,core.total||3.5),locked=g.locked===core.unit.id;
+      const autoAim=!g.locked&&g.target()===core.unit;
       danger.hidden=false;
-      danger.style.setProperty('--cast',100*f.left/4+'%');
+      danger.style.setProperty('--cast',Math.min(100,100*core.left/span)+'%');
       danger.style.setProperty('--banner',F.types[i].color);
-      txt('danger',F.types[i].move+' '+f.left.toFixed(1)+' 秒　弱'+F.glyph(i)+' · '+(g.locked===g.boss.id?'集火中':'点潮核集火'))
+      const tag=core.kind==='boss'?F.types[i].move:F.types[i].name+' · 战术核';
+      const act=locked?'集火中':autoAim?'自动集火':'蓄力中';
+      txt('danger',tag+' '+core.left.toFixed(1)+' 秒　弱'+F.glyph(i)+' · '+core.charges+'/'+core.max+' · '+act)
     }else{
-    $('danger').hidden=!g.threat||!g.boss?.hp||g.bossCD>4;
-    if(!$('danger').hidden)txt('danger','冲击倒计时 '+g.bossCD.toFixed(1)+' 秒　'+(g.cd<g.bossCD-.1?'雾笛自动拦截':g.ward?'潮盾生效':g.wardUsed?'优先集火首领':'可开潮盾'));
+      danger.hidden=!g.threat||!g.boss?.hp||g.bossCD>4;
+      if(!danger.hidden)txt('danger','冲击倒计时 '+g.bossCD.toFixed(1)+' 秒　'+(g.cd<g.bossCD-.1?'雾笛自动拦截':g.ward?'潮盾生效':g.wardCharges<=0?'防线迎击中':'可开潮盾'));
     }
     $('notice').hidden=g.clock>=banner;$('cue').hidden=g.clock>=cue
   }
@@ -675,14 +781,21 @@
         case 'supercast':if(e.first)hint((e.evolved?e.a.title:e.a.name)+' · 已发动',1.5);break;
         case 'legendary':if(e.first)hint('传说 · '+e.name,1.5);break;
         case 'carapace':hint(e.armor.name+' · 弱'+e.armor.weak,3);break;
-        case 'unseal':hint('破甲 · 3 秒内增伤 18%',2);break;
+        case 'unseal':hint('破甲 · 4.5 秒内增伤 55%',2);break;
         case 'retinue':hint('甲壳召来两名疾行者');break;
         case 'fracture':hint('残甲碎裂 · 集火首领',1.8);break;
         case 'inscribe':if(game.sigil.count===1&&game.wave!==1)hint(game.sigil.name+' · '+e.action,1.4);break;
-        case 'squad':{const a=F.types[e.k];hint(a.name+' · '+F.weapons[a.weak]+'可封锁连线',3.4);break}
-        case 'shatter':hint('破阵 · 对首领增伤 35%　3 秒',2.1);break;
-        case 'disrupt':hint(F.types[e.k].name+' · 连线封锁 3 秒',1.7);break;
-        case 'edict':hint(F.types[e.k].move+' · '+F.types[e.k].spell,2.6);break;
+        case 'squad':{const a=F.types[e.k];hint(a.name+' · 弱'+F.glyph(e.k)+'（'+F.weapons[a.weak]+'克制破阵）',3.0);break}
+        case 'vcoreStart':{const a=F.types[e.k];hint(a.name+'战术核蓄力 · 防线自动集火破核（弱'+F.glyph(e.k)+'）',2.2);tone(420,560,.11,.035,'triangle');break}
+        case 'shatter':{
+          const amp=e.amp||55,refund=2+(game.tactics?.mods?.breakCd||0);
+          hint(e.vanguard?'破核 · 连线封锁 5 秒 · 易伤 '+amp+'% · 冷却−'+refund+'s':'破阵 · 首领增伤 '+amp+'% 持续 4 秒 · 冷却−'+refund+'s',2.2);break
+        }
+        case 'wardRefill':hint('✦ 破核满 3 次 · 潮盾充能 +1（可用 ×'+e.charges+'）',2.4);chime([523,659,784,1046]);break;
+        case 'disrupt':hint(F.types[e.k].name+' · 连线封锁 3 秒 · 冷却−'+(2+(game.tactics?.mods?.breakCd||0))+'s',1.7);break;
+        case 'decision':chime([440,554,659]);break;
+        case 'decided':announce('✦ 抉择 · '+e.item.name,1.7);hint(e.item.name+'：'+e.item.short,2.8);break;
+        case 'edict':hint((e.vanguard?F.types[e.k].name+' · ':'')+F.types[e.k].move+' · '+F.types[e.k].spell,2.4);break;
         case 'resound':if(game.chimes===1)hint('套装共鸣 · '+SKILLS[e.k].name,1.45);break;
         case 'champion':if(game.wave<=3&&game.wave>1)hint(Voyage.T.mutants[e.id].name+' · '+Voyage.T.mutants[e.id].desc,1.9);break;
         case 'duet':hint(e.q.name+' · '+e.summary,1.85);break;
@@ -691,18 +804,21 @@
         case 'legend':if(game.shots===8)hint('传说 · '+game.watch.legend.map(i=>Voyage.W.legends[i][0]).join(' / '),1.8);break;
         case 'relic':hint('✦ '+Voyage.A.data[e.k].relic[0],1.42);chime([554,831,1108]);break;
         case 'finisher':if(e.first)hint((e.mix?'混搭 · '+Harbor.D.by[e.k].combo:'终潮 · '+Harbor.D.by[e.k].name),1.65);break;
-        case 'command':hint(Voyage.crew[e.id].name+' · '+Voyage.commands[e.id].name,1.5);chime([392,587,784]);break;
+        case 'command':
+          if(e.timed){hint('✦ 时机技 · '+Voyage.crew[e.id].name+' '+Voyage.commands[e.id].name+'（效果 +'+(e.ampPct||25)+'% · 冷却−'+(e.cdRefund||4)+'s）',2.1);chime([440,659,880,1175])}
+          else{hint(Voyage.crew[e.id].name+' · '+Voyage.commands[e.id].name,1.5);chime([392,587,784])}
+          break;
         case 'fusion':announce('✧ 融合 · '+Voyage.fusions[e.id].name,1.65);chime([554,740,932,1108]);break;
-        case 'guard':hint('金盾护卫为首领减伤 90% · 点选护卫集火',3.2);break;
+        case 'guard':hint('金盾护卫为首领减伤 72% · 防线优先自动转火护卫',3.0);break;
         case 'cache':hint('首领宝箱 × '+game.boxes.length+'　·　战后开启',1.9);chime([659,880]);break;
         case 'wave':
           if(e.wave===11||e.wave===1&&game.lap)stageList();
           if(e.wave===3&&game.leader>=0)hint(game.autoCaptain?'队长技自动释放 · 点上方可切换':'点下方头像释放'+Voyage.commands[game.leader].name,3);
-          if(e.wave===3&&game.sky)hint(game.sky.name+' · '+game.sky.label+'伤害 +10%',2.5);
+          if(e.wave===3&&game.sky)hint(game.sky.name+' · '+game.sky.label+' +35% / '+game.sky.weakLabel+' −25%',2.5);
           if(e.wave===5&&game.hunt&&!game.tier)hint(Voyage.hunts[game.area].tip,4);
           announce('<span>WAVE '+format(game.turn)+'</span>'+e.title,1.45);
-          if(e.wave===1)hint(game.floor?game.weather.name+' · '+game.weather.plus+' · '+game.weather.minus:game.trial?'回潮试炼 · 参照第 '+(game.trialArea+1)+' 关':game.lap?'第 '+(game.lap+1)+' 轮 · 生命倍率 ×'+game.scale.toFixed(2):game.event==='king'?'世界首领 · '+Voyage.W.realms[game.chapter].name:game.event?'无尽尸潮 · 暂停可撤离结算':game.chapter?Voyage.X.charts[game.chapter].trait+' · '+game.mission.name:game.mission.name+' · 点选僵尸集火',3.2);
-          if(e.wave===2)hint('雾笛自动释放 · 潮盾每局可用一次',2.7);
+          if(e.wave===1)hint(game.floor?game.weather.name+' · '+game.weather.plus+' · '+game.weather.minus:game.trial?'回潮试炼 · 参照第 '+(game.trialArea+1)+' 关':game.lap?'第 '+(game.lap+1)+' 轮 · 生命倍率 ×'+game.scale.toFixed(2):game.event==='king'?'世界首领 · '+Voyage.W.realms[game.chapter].name:game.event?'无尽尸潮 · 暂停可撤离结算':game.chapter?Voyage.X.charts[game.chapter].trait+' · '+game.mission.name:game.mission.name+' · 防线智能自动索敌，点击目标可手控集火',3.2);
+          if(e.wave===2)hint(game.contract?.mods?.zeroInitWard?'雾笛自动释放 · 潮盾封印生效（初始 0 次），破核/破甲每满 3 次自动充能 +1':'雾笛自动释放 · 潮盾初始 1 次，破核/破甲每满 3 次回充 +1',2.9);
           if(e.wave===1+game.waves.findIndex(w=>w.groups.some(g=>g.includes('k'))))hint('晶甲卫现身 · 鸣笛击碎晶甲',3.2);
           tone(e.wave===10||e.wave===15||game.hunt&&e.wave===5?103:172,83,.65,.07,'triangle');break;
         case 'clear':announce('第 '+game.turn+' 波已击退',.78);chime([392,523]);break;
@@ -711,7 +827,7 @@
         case 'evolve':{const a=Voyage.evolutions[e.id];announce((a.base?'✦ 终极进化 · ':'★ 进化 · ')+a.name,1.9);chime(a.base?[523,659,784,1046,1318]:[523,784,1046]);break}
         case 'windup':tone(238,390,.33);break;
         case 'interrupt':announce('冲击已打断',.95);chime();break;
-        case 'shelter':hint('潮盾展开 · 防线免伤 5 秒',1.8);chime([392,523,784,1046]);break;
+        case 'shelter':hint('潮盾展开 · 防线免伤 '+(e.dur||game.wardTotal||3.5)+' 秒'+(e.charges?'（剩余 ×'+e.charges+'）':''),1.8);chime([392,523,784,1046]);break;
         case 'rescue':announce('应急电源已启动',1.2);break;
         case 'anger':if(!game.boss?.monarch)announce(game.bossName+'狂暴',1.5);tone(180,47,.8,.12,'triangle');break;
       }
@@ -720,20 +836,25 @@
   }
   function tick(dt){
     consume();art.draw(game,dt,dt/rate);FogportVisual.frame(game,dt,dt/rate,art.frozen);hud();
-    if(game.status==='choosing')choices();else if(game.status!=='playing')end()
+    if(game.status==='deciding')decisions();else if(game.status==='choosing')choices();else if(game.status!=='playing')end()
   }
   function syncCaptain(){
-    const b=$('autoCaptain');
-    b.hidden=game.leader<0;b.setAttribute('aria-pressed',game.autoCaptain);
-    b.innerHTML=icon('crown')+(game.autoCaptain?'自动':'手动');
-    b.title=game.autoCaptain?'队长自动 · 切换为手动':'队长手动 · 切换为自动';b.setAttribute('aria-label',b.title)
+    const b=$('autoCaptain'),forced=!!game.tactics?.mods?.forceManualCaptain;
+    b.hidden=game.leader<0;b.setAttribute('aria-pressed',String(!forced&&game.autoCaptain));
+    b.innerHTML=icon(forced?'lock':'crown')+(forced?'强制手动':game.autoCaptain?'自动':'手动');
+    b.title=forced?'已签「前线统帅」：本局强制手动释放队长技（时机技 +50% · 冷却−6s）':game.autoCaptain?'队长自动 · 切换为手动':'队长手动 · 切换为自动';
+    b.setAttribute('aria-label',b.title)
   }
   $('autoCaptain').onclick=()=>{
     if(!game||modal||game.leader<0||game.status!=='playing')return;
+    if(game.tactics?.mods?.forceManualCaptain){
+      tone(200,160,.09,.035,'triangle');
+      hint('已签「前线统帅」：本局强制手动释放队长技（按 Q 或点头像）',2.2);return
+    }
     stats.autoCaptain=game.autoCaptain=!game.autoCaptain;syncCaptain();save();
     hint((game.autoCaptain?'队长技自动释放':'队长技手动 · 点头像或按 Q')+(state.ok?'':' · 当前设置未保存'),1.7)
   };
-  function command(){if(game&&!modal&&game.command())tick(0)}
+  function command(){if(game&&!modal&&game.command(true))tick(0)}
   $('command').onclick=command;
   function shelter(){if(game&&!modal&&game.shelter())tick(0)}
   $('start').onclick=()=>{arm();camp.open()};$('manual').onclick=showBook;
@@ -770,7 +891,7 @@
   $('riftDemo').onclick=()=>tidePreview(4);
   $('speed').onclick=()=>{
     if(!game||modal)return;
-    if(!fastAllowed){tone(210,170,.09);hint('首次通关本关后解锁 2× 倍速',1.8);return}
+    if(!fastAllowed){tone(210,170,.09);hint(fastLockTip,1.8);return}
     rate=rate===1?2:1;syncSpeed();tone(340,600,.09)
   };
   $('pause').onclick=pause;$('horn').onclick=shelter;
@@ -788,11 +909,12 @@
     if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==='Escape'){
       if(modal==='pathPanel')($('exitNova')||$('exitPath')).click();
-      else if(modal==='manual')$('dismiss').click();
+      else if(modal==='manual'||modal==='contractsPanel')$('dismiss').click();
       else if(['graphics','libraryPanel','pause','swept','archive','swap','voyages','awakenPanel','crewPanel','duoPanel','frontPanel','forgePanel','mutPanel','alloy'].includes(modal))close();
       else if(!modal&&!$('camp').hidden)home();
       else if(!modal)pause()
-    }else if(modal==='choice'&&['1','2','3'].includes(e.key)){takeCard(+e.key-1)}
+    }else if(modal==='decision'&&['1','2'].includes(e.key)){takeDecision(+e.key-1)}
+    else if(modal==='choice'&&['1','2','3'].includes(e.key)){takeCard(+e.key-1)}
     else if(e.code==='KeyQ'&&game&&!modal){e.preventDefault();command()}
     else if(e.code==='Space'&&game&&!modal){e.preventDefault();shelter()}
   });

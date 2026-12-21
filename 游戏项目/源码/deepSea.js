@@ -1,6 +1,6 @@
 // 深渊选区、独立遗珍槽与同层扫荡。每次刷新从档案重算可用状态。
 function openTrench(ctx){
- const {d,c,f,tabs,icon,stars,select,open,go,wear,sweep,show}=ctx;
+ const {d,c,f,tabs,icon,stars,select,open,go,wear,sweep,show,extra=''}=ctx;
  const V=Voyage,B=V.B,site=c*5+4,here=V.W.realms[c],r=B.item(d,c),slot=B.item(d);
  const w=B.skies(c,f),ok=B.allowed(d,site,f),cleared=B.stars(d,c,f),gate=d.ranks[site]===3;
  const deepOpen=V.deepSweepUnlocked(d,site,f),deepLeft=V.deepSweepLeft(d,c,f),tickets=d.tickets||0,canGoSweep=V.canDeepSweep(d,site,f);
@@ -25,6 +25,7 @@ function openTrench(ctx){
   <div class="deepSteps">${layers}</div>
   <div class="deepNote"><span>极夜生命 ×${B.scale[f].toFixed(2)}</span><span>第 5、10、15 波首领</span></div>
   <p class="deepPrize">${gate?(ok?'至少'+(f===1?'稀有':'史诗')+'装备 · 星砂 +'+4*f+(cleared?'':' · 首胜再领 12'):'守住上一层后开放本层'):'守住第 '+(site+1)+' 关极夜，解锁本区深渊'}</p>
+  ${extra}
   <div class="deepActs"><button id="deepStart" class="primary">${label} ${icon('chev')}</button>
     <button id="deepSweep" title="${sweepTip}" ${canGoSweep?'':'disabled style="opacity:.52;filter:saturate(.35)"'}>${sweepLabel}</button></div></section>
   <section class="deepShelf" style="--sea:${chap.color}">

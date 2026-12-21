@@ -101,17 +101,22 @@ function build(d){
 function wave(g){
   const a=g.pact.stats;
   if(a.wind)g.cd=Math.max(0,g.cd-a.wind);
-  if(a.weld)g.hp=Math.min(g.max,g.hp+a.weld);
-  if(a.care)g.shield=Math.min(160,g.shield+a.care)
+  if(a.weld)g.healWall(a.weld,true);
+  if(a.care)g.shield=Math.max(g.shield,Math.min(160,g.shield+a.care))
 }
 function scale(g,key,boss){
   const p=g.pact,s=p.stats;
   let plus=key==='main'||key==='splash'?p.main:key==='post'||key==='towerSun'?p.post:key==='hero'?p.hero:0;
   if(key==='bond')plus+=p.tier*15;
-  if(['hail','orbit','abyss','thaw','net','solar'].includes(key))plus+=s.lens;
+  if(['hail','orbit','abyss','thaw','net','solar','plasma','squall','rime','glaze','graviton'].includes(key))plus+=s.lens;
   // 专属增幅按当前伤害计算，和英雄基础成长分别相乘。
   const bell=key==='main'||key==='splash'?s.bell:0;
-  return (1+plus/100)*(1+bell/100)*(boss?1+s.seek/100:1)
+  let bondGrowth=1;
+  if(key==='bond'){
+    const lvSum=p.seats.reduce((sum,a)=>sum+(a?.lv||1),0);
+    bondGrowth=(1+lvSum*.055)*(1+(g.level||0)*.11)
+  }
+  return (1+plus/100)*(1+bell/100)*(boss?1+s.seek/100:1)*bondGrowth
 }
 function step(g,dt){
   const state=g.pact,q=state.team;
@@ -129,7 +134,7 @@ function step(g,dt){
   state.summary=summary;
   const beforeHp=g.hp,beforeShield=g.shield;
   g.emit('duet',{q,z,summary,actors:state.actors,tier:state.tier});
-  const mend=v=>g.hp=Math.min(g.max,g.hp+v),guard=v=>g.shield=Math.min(160,g.shield+v);
+  const mend=v=>g.healWall(v,true),guard=v=>g.shield=Math.max(g.shield,Math.min(160,g.shield+v));
   if(k==='01')mend(10);
   if(k==='02')guard(16);
   if(k==='03')for(const t of g.active())if(t.kind==='c'){t.reveal=Math.max(4,t.reveal);t.hidden=false}

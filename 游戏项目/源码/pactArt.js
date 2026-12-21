@@ -195,7 +195,12 @@ function pactArt(c,{poly,oval,line,ring,glow,shard,crown,sigil}){
     else if(id==='abyss')Matter.wind(c,x,y,r,t,'#dbabff',38,12);
     else if(id==='orbit'){Matter.fly(c,x,y,r,t,color);Matter.fire(c,x,y,r*.68,t,12)}
     else if(id==='thaw'){Matter.frost(c,x,y,r,t,4,0,true);Matter.fire(c,x,y,r,t,19)}
-    else if(id==='net')Matter.thunder(c,x,y,r,t,6)
+    else if(id==='net')Matter.thunder(c,x,y,r,t,6);
+    else if(id==='plasma'){Matter.fire(c,x,y,r*.92,t,16);Matter.thunder(c,x,y,r,t,5)}
+    else if(id==='squall'){Matter.surge(c,x,y,r,t,4,false,'#82dfff');Matter.thunder(c,x,y,r*.9,t,4)}
+    else if(id==='rime'){Matter.wind(c,x,y,r,t,'#8bf5ff',34,14);Matter.frost(c,x,y,r*.95,t,4)}
+    else if(id==='glaze'){Matter.frost(c,x,y,r*.92,t,4,0,true);Matter.surge(c,x,y,r,t,3,false,'#80ffea')}
+    else if(id==='graviton'){Matter.wind(c,x,y,r,t,'#e5beff',36,16);Matter.fly(c,x,y,r*.85,t,'#ffe183')}
   }
   // 肩甲、腕节和三片爪刃各自转动。进入蓄力期时，臂展打开，关节转为暖色。
   function giant(g,z,t){

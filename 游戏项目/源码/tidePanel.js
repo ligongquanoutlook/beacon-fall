@@ -114,6 +114,27 @@ function fightReport(game,icon,sort='damage'){
  const valid=rows.filter(a=>a[sort]>0).sort((a,b)=>b[sort]-a[sort]||b.damage-a.damage);
  const sum=valid.reduce((n,a)=>n+a[sort],0);
  const value=n=>sort==='time'?(n<.05&&n>0?'＜0.1':n.toFixed(1))+' 秒':format(n);
+ const coreKeys=new Set(['meteor','arc','frost','drone','rift','siren','storm','shard','fire','collapse','horn']);
+ const bucketMeta=[
+   {id:'core',label:'核心流派',color:'#72f2de',val:0},
+   {id:'fusion',label:'双系融合',color:'#ffbe6b',val:0},
+   {id:'defense',label:'主炮防线',color:'#8ad4ff',val:0},
+   {id:'crew',label:'英雄羁绊',color:'#ff9c82',val:0}
+ ];
+ for(const a of valid){
+   const v=a[sort];
+   if(coreKeys.has(a.k))bucketMeta[0].val+=v;
+   else if(Object.hasOwn(Voyage.fusions,a.k)||Object.hasOwn(Harbor.N.by,a.k)||a.k==='mix')bucketMeta[1].val+=v;
+   else if(a.k==='hero'||a.k==='bond')bucketMeta[3].val+=v;
+   else bucketMeta[2].val+=v;
+ }
+ const bucketsHtml=sum>0?`<div class="rankBuckets">
+   <div class="bucketBar">${bucketMeta.filter(b=>b.val>0).map(b=>`<i style="width:${(b.val/sum*100).toFixed(2)}%;background:${b.color}"></i>`).join('')}</div>
+   <div class="bucketGrid">${bucketMeta.map(b=>{
+     const p=sum?b.val/sum*100:0;
+     return `<div class="bucketCell${b.val?'':' dim'}" style="--bc:${b.color}"><span><i></i>${b.label}</span><b>${value(b.val)} <small>${p>0&&p<.1?'＜0.1':p.toFixed(0)}%</small></b></div>`
+   }).join('')}</div>
+ </div>`:'';
  const top=valid.map((a,i)=>{
    const skill=Harbor.SKILLS[a.k]||Voyage.fusions[a.k]||Harbor.N.by[a.k];
    const [title,tone,glyph]=identity[a.k]||[skill?.name,skill?.color,skill?.icon];
@@ -132,6 +153,7 @@ function fightReport(game,icon,sort='damage'){
    <header><span>${icon('trophy')}战斗排行</span><b>每秒伤害 ${format(total/Math.max(.01,game.clock))}</b></header>
    <div class="rankTabs">${Object.entries(names).map(([k,n])=>`<button data-chart="${k}" aria-pressed="${sort===k}">${n}</button>`).join('')}</div>
    <div class="rankHead"><span>${sort==='time'?'控制时长':names[sort]+'合计'}</span><b>${value(sum)}</b><small>占比</small></div>
+   ${bucketsHtml}
    ${top||'<div class="noRanks">'+(sort==='boss'?'尚未对首领造成伤害':sort==='time'?'暂无控制记录':'等待交战')+'</div>'}
    <p>${first}</p>
    ${details.length?'<div class="aid">'+details.join('<br>')+'</div>':''}

@@ -203,14 +203,16 @@ function createLocker({d,icon,save,beep,toast,state,open,sanctum,mutationPreview
     const o=owned(v,socket),inserted=v.socket[socket];
     const all=v.gems.map((n,i)=>i).filter(i=>v.gems[i]>0);
     if(!all.includes(gem))gem=all[0]??-1;
-    const pick=gem>=0;
+    const pick=gem>=0,free=pick?L.freeGems(v,gem):0,dustEach=pick?L.gemDust[gem%5]:0,freeDust=free*dustEach;
     return '<div class="socketLine"><span>'+L.slots[socket]+' · '+(o?title(o):'尚未穿戴')+'<small>'+(inserted<0?'宝石槽为空':L.gemName(inserted)+'　'+L.gemLabel(inserted))+'</small></span>'+
       '<button id="unmount"'+disabled(inserted<0)+'>拆下</button></div>'+
       setCard(v,o,true)+
-      (pick?'<div class="gemInspect" style="--quality:'+color(Math.floor(gem/5))+'">'+gemArt(gem)+'<div><b>'+L.gemName(gem)+' ×'+v.gems[gem]+'</b><small>'+L.gemLabel(gem)+(gem%5===4?' · 满级':' → '+L.boosts[gem%5+1]+'%')+'</small></div></div>'+
+      (pick?'<div class="gemInspect" style="--quality:'+color(Math.floor(gem/5))+'">'+gemArt(gem)+'<div><b>'+L.gemName(gem)+' ×'+v.gems[gem]+'</b><small>'+L.gemLabel(gem)+(gem%5===4?' · 满级':' → '+L.boosts[gem%5+1]+'%')+' · 闲置 '+free+' 颗</small></div></div>'+
        '<div class="relicButtons"><button id="mount" class="sunBtn"'+disabled(!o||gem===inserted)+'>'+(o?inserted===gem?'已镶嵌':inserted<0?'镶嵌至'+L.slots[socket]:'替换宝石':'先穿戴'+L.slots[socket])+'</button>'+
-       '<button id="combine"'+disabled(!L.J.canMerge(v,gem))+'>'+(gem%5===4?'已满级':'3 合 1'+(L.J.canMerge(v,gem)?' · 可合 '+Math.floor((v.gems[gem]-Math.max(0,L.J.reserved(v,gem)-v.socket.filter(a=>a===gem).length))/3)+' 次':''))+'</button></div>':'<p class="gemHint">背包暂无宝石。通关可获得宝石，已镶嵌的宝石可以免费拆下。</p>')+
-       '<p class="gemHint">'+(pick&&L.J.reserved(v,gem)?'预设共预留 '+L.J.reserved(v,gem)+' 颗同级宝石，含已镶嵌。':'')+'点上方部位选择宝石槽。换装时保留原槽，卸下装备时宝石自动回到背包。每 3 颗同种同级的闲置宝石可合成 1 颗高一级宝石。</p>'+
+       '<button id="combine"'+disabled(!L.J.canMerge(v,gem))+'>'+(gem%5===4?'已满级':'3 合 1'+(L.J.canMerge(v,gem)?' · 可合 '+Math.floor(free/3)+' 次':''))+'</button></div>'+
+       '<div class="relicButtons"><button id="meltGem1"'+disabled(free<1||d.dust+dustEach>9999999)+'>熔炼 ×1'+(free>=1?' · +'+dustEach+' 星砂':'')+'</button>'+
+       '<button id="meltGemAll"'+disabled(free<1||d.dust+freeDust>9999999)+'>熔炼闲置 ('+free+')'+(free>=1?' · +'+freeDust+' 星砂':'')+'</button></div>':'<p class="gemHint">背包暂无宝石。通关可获得宝石，已镶嵌的宝石可以免费拆下。</p>')+
+       '<p class="gemHint">'+(pick&&L.J.reserved(v,gem)?'预设共预留 '+L.J.reserved(v,gem)+' 颗同级宝石，含已镶嵌。':'')+'点上方部位选择宝石槽。每 3 颗闲置宝石可合成高一级；多余闲置宝石可熔炼为星砂（预设预留自动保护）。</p>'+
        '<div class="gemGrid">'+all.map(id=>'<button data-gem="'+id+'" aria-pressed="'+(id===gem)+'" style="--quality:'+color(Math.floor(id/5))+'">'+gemArt(id)+'<b>'+L.gemName(id)+'</b><small>× '+v.gems[id]+'</small></button>').join('')+'</div>'
   }
   function destination(){
@@ -267,6 +269,13 @@ function createLocker({d,icon,save,beep,toast,state,open,sanctum,mutationPreview
     click('mount',()=>{if(L.mount(v,socket,gem))commit('宝石已镶嵌')});
     click('unmount',()=>{const id=v.socket[socket];if(L.mount(v,socket,-1)){gem=id;commit('宝石已收回')}});
     click('combine',()=>{if(L.merge(v,gem)){const made=gem+1;if(!L.J.canMerge(v,gem))gem=made;commit('合成了'+L.gemName(made))}});
+    const smeltGems=times=>{
+      const r=L.meltGem(d,gem,times);if(!r)return;
+      const y=$('page').scrollTop;beep();save();paint();$('page').scrollTop=y;
+      toast(state.ok?'熔炼 '+L.gemName(r.id)+' ×'+r.runs+' · 获得 '+r.dust+' 星砂':'请从存档管理导出当前进度。')
+    };
+    click('meltGem1',()=>smeltGems(1));
+    click('meltGemAll',()=>smeltGems(L.freeGems(v,gem)));
     on('filter',s=>{filter=s;refresh();$('gearScroll').scrollTop=0});
     on('relic',id=>{chosen=id;socket=L.locate(v,id).slot;refresh(true)});
     const obj=L.locate(v,chosen);

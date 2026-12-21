@@ -16,9 +16,9 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("雾港尸潮")]
-[assembly:AssemblyProduct("雾港尸潮 · 穿云机群")]
-[assembly:AssemblyVersion("19.6.0.0")]
-[assembly:AssemblyFileVersion("19.6.0.0")]
+[assembly:AssemblyProduct("雾港尸潮 · 战术潮汐")]
+[assembly:AssemblyVersion("20.0.0.0")]
+[assembly:AssemblyFileVersion("20.0.0.0")]
 
 internal static class Program {
     internal static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
@@ -125,7 +125,7 @@ internal sealed class TimeoutWebClient: WebClient {
         HttpWebRequest http=req as HttpWebRequest;
         if(http!=null) {
             http.ReadWriteTimeout=timeoutMs;
-            http.UserAgent="FogPort-Updater/19.6";
+            http.UserAgent="FogPort-Updater/20.0";
             http.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
         }
         return req;
@@ -453,20 +453,22 @@ public sealed class Journal:IJournal {
 }
 
 internal sealed class GameWindow: Form {
-    const string Url="https://fogport.example/play";
+    const string Url="https://fogport.example/index.html";
     readonly WebView2 web=new WebView2();
     readonly Journal book;
     readonly Label splash=new Label();
+    readonly System.Windows.Forms.Timer bootTimer=new System.Windows.Forms.Timer();
     readonly ReleaseConfig releaseCfg;
     UpdateManifest pendingUpdate;
     bool updateChecked,updatePrompted;
     FormWindowState prior;
     Rectangle bounds;
     bool full,started,playing;
+    string bootStage="初始化窗口";
     public GameWindow(){
         releaseCfg=Updater.LoadConfig();
-        string verTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.6";
-        Text="雾港尸潮  ·  穿云机群   "+verTag;
+        string verTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V20.0";
+        Text="雾港尸潮  ·  战术潮汐   "+verTag;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(5,20,31);
         Rectangle r=Screen.PrimaryScreen.WorkingArea;
@@ -484,11 +486,61 @@ internal sealed class GameWindow: Form {
         };
         Controls.Add(web);Controls.Add(splash);splash.BringToFront();
         book=new Journal(Program.Home);
+        bootTimer.Interval=15000;
+        bootTimer.Tick+=(s,e)=>{
+            bootTimer.Stop();
+            if(started || IsDisposed)return;
+            Program.Error(new TimeoutException("游戏加载超时（停留在："+bootStage+"）。\n\n请检查：\n1. 若为绿色便携包，是否已完整解压后再运行，且同目录保留了「运行库」；\n2. 系统是否已安装 Microsoft Edge WebView2 运行时；\n3. 杀毒软件或安全策略是否拦截了浏览器内核。"));
+            Close();
+        };
         Shown+=Boot;
         FormClosing+=(s,e)=>{
             if(!Program.Test && playing && string.IsNullOrEmpty(Program.RelaunchPath) && e.CloseReason==CloseReason.UserClosing)
                 e.Cancel=MessageBox.Show("战役尚未结算，退出将结束本局。已结算的进度会保留。","退出防守",MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK;
+            if(!e.Cancel)bootTimer.Stop();
         };
+    }
+    static bool CanWriteDir(string dir){
+        try{
+            Directory.CreateDirectory(dir);
+            string probe=Path.Combine(dir,".write_test_"+Process.GetCurrentProcess().Id);
+            File.WriteAllText(probe,"ok",Encoding.UTF8);
+            File.Delete(probe);
+            return true;
+        }catch{return false;}
+    }
+    static string ResolveDataDir(){
+        string preferred=Path.Combine(Program.Home,"运行数据");
+        if(CanWriteDir(preferred))return preferred;
+        string fallback=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FogPort","运行数据");
+        Directory.CreateDirectory(fallback);
+        return fallback;
+    }
+    static string PrepareWebFolder(string dataDir){
+        string webDir=Path.Combine(dataDir,"web");
+        Directory.CreateDirectory(webDir);
+        string target=Path.Combine(webDir,"index.html");
+        string stampFile=Path.Combine(webDir,".stamp");
+        FileInfo exeInfo=new FileInfo(Application.ExecutablePath);
+        string stamp=exeInfo.Length.ToString()+"_"+exeInfo.LastWriteTimeUtc.Ticks.ToString();
+        if(File.Exists(target) && File.Exists(stampFile)){
+            try{
+                if(File.ReadAllText(stampFile,Encoding.UTF8).Trim()==stamp && new FileInfo(target).Length>100000)
+                    return webDir;
+            }catch{}
+        }
+        string temp=target+"."+Process.GetCurrentProcess().Id+".tmp";
+        using(Stream s=Assembly.GetExecutingAssembly().GetManifestResourceStream("FogPort.html")){
+            if(s==null)throw new InvalidOperationException("缺少内嵌游戏资源 FogPort.html");
+            using(FileStream fs=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None)){
+                s.CopyTo(fs);
+                fs.Flush(true);
+            }
+        }
+        if(File.Exists(target))File.Delete(target);
+        File.Move(temp,target);
+        File.WriteAllText(stampFile,stamp,Encoding.UTF8);
+        return webDir;
     }
     void Toggle(bool yes){
         if(full==yes)return;
@@ -502,9 +554,16 @@ internal sealed class GameWindow: Form {
         }
     }
     async void Boot(object sender,EventArgs args){
+        bootTimer.Start();
         try{
+            bootStage="准备离线运行目录";
+            string dataDir=ResolveDataDir();
+            string webDir=PrepareWebFolder(dataDir);
+            bootStage="创建 WebView2 运行环境";
             CoreWebView2Environment.SetLoaderDllFolderPath(Program.Lib);
-            var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Home,"运行数据"));
+            var options=new CoreWebView2EnvironmentOptions("--no-proxy-server");
+            var env=await CoreWebView2Environment.CreateAsync(null,dataDir,options);
+            bootStage="初始化 WebView2 渲染内核";
             await web.EnsureCoreWebView2Async(env);
             var c=web.CoreWebView2;
             c.Settings.AreDefaultContextMenusEnabled=false;
@@ -512,21 +571,24 @@ internal sealed class GameWindow: Form {
             c.Settings.AreDevToolsEnabled=false;c.Settings.IsZoomControlEnabled=false;
             c.Settings.IsStatusBarEnabled=false;
             c.Settings.IsGeneralAutofillEnabled=false;c.Settings.IsPasswordAutosaveEnabled=false;
-            c.NavigationStarting+=(s,e)=>{if(e.Uri!=Url)e.Cancel=true;};
+            c.SetVirtualHostNameToFolderMapping("fogport.example",webDir,CoreWebView2HostResourceAccessKind.Allow);
+            c.NavigationStarting+=(s,e)=>{
+                if(!e.Uri.StartsWith("https://fogport.example/",StringComparison.OrdinalIgnoreCase))e.Cancel=true;
+            };
             c.NewWindowRequested+=(s,e)=>e.Handled=true;
             c.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
             c.ContainsFullScreenElementChanged+=(s,e)=>Toggle(c.ContainsFullScreenElement);
             c.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
             c.WebResourceRequested+=(s,e)=>{
-                if(e.Request.Uri==Url && e.ResourceContext==CoreWebView2WebResourceContext.Document) {
-                    var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("FogPort.html");
-                    e.Response=env.CreateWebResourceResponse(stream,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src blob: data:; frame-src 'none'; base-uri 'none'");
-                } else if(!e.Request.Uri.StartsWith("data:")&&!e.Request.Uri.StartsWith("blob:")) {
+                string u=e.Request.Uri;
+                if(!u.StartsWith("https://fogport.example/",StringComparison.OrdinalIgnoreCase) &&
+                   !u.StartsWith("data:",StringComparison.OrdinalIgnoreCase) &&
+                   !u.StartsWith("blob:",StringComparison.OrdinalIgnoreCase)) {
                     e.Response=env.CreateWebResourceResponse(null,403,"Offline","Content-Type: text/plain");
                 }
             };
             c.WebMessageReceived+=(s,e)=>{
-                if(e.Source!=Url)return;
+                if(!e.Source.StartsWith("https://fogport.example/",StringComparison.OrdinalIgnoreCase))return;
                 string msg=e.TryGetWebMessageAsString();
                 if(msg=="playing")playing=true;
                 if(msg=="idle"){playing=false;TryShowPendingUpdate();}
@@ -534,11 +596,13 @@ internal sealed class GameWindow: Form {
             };
             c.AddHostObjectToScript("fogJournal",book);
             c.NavigationCompleted+=Loaded;
+            bootStage="加载离线游戏页面";
             c.Navigate(Url);
-        }catch(Exception e){Program.Error(e);Close();}
+        }catch(Exception e){bootTimer.Stop();Program.Error(e);Close();}
     }
     async void Loaded(object sender,CoreWebView2NavigationCompletedEventArgs e){
         if(started)return;started=true;
+        bootTimer.Stop();
         try{
             if(!e.IsSuccess)throw new InvalidOperationException(e.WebErrorStatus.ToString());
             var c=web.CoreWebView2;
@@ -561,7 +625,7 @@ internal sealed class GameWindow: Form {
         UpdateManifest m=await Updater.CheckAsync(releaseCfg);
         if(IsDisposed)return;
         if(m==null) {
-            if(manual)MessageBox.Show(this,"当前已是最新版本（"+(string.IsNullOrEmpty(releaseCfg.tag)?"V19.4":releaseCfg.tag)+"）。","检查更新",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            if(manual)MessageBox.Show(this,"当前已是最新版本（"+(string.IsNullOrEmpty(releaseCfg.tag)?"V20.0":releaseCfg.tag)+"）。","检查更新",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return;
         }
         pendingUpdate=m;
@@ -571,7 +635,7 @@ internal sealed class GameWindow: Form {
     void TryShowPendingUpdate() {
         if(pendingUpdate==null || playing || updatePrompted || IsDisposed)return;
         updatePrompted=true;
-        string localTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V19.6";
+        string localTag=releaseCfg!=null && !string.IsNullOrEmpty(releaseCfg.tag)?releaseCfg.tag:"V20.0";
         using(UpdateDialog dlg=new UpdateDialog(releaseCfg,pendingUpdate,localTag)) {
             dlg.ShowDialog(this);
             if(dlg.UpdatedReady) {
@@ -599,7 +663,7 @@ internal sealed class GameWindow: Form {
             click('#dismiss');click('#back');click('#riftDemo');
             return [q('.story small').innerText,state,changed,info,exp,!!q('#exitTide')];
         })()");
-        if(book.Read()=="" || book.Previous()=="" || !result.Contains("V19.6") || !result.Contains("已导出") || !result.Contains("true"))throw new Exception("存档或画面验证失败 "+result);
+        if(book.Read()=="" || book.Previous()=="" || !result.Contains("V20.0") || !result.Contains("已导出") || !result.Contains("true"))throw new Exception("存档或画面验证失败 "+result);
         if(before!="" && before!=book.Read())throw new Exception("读回结果有偏差");
         await Task.Delay(270);
         await Shot(c,"试演");

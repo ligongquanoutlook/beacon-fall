@@ -4,17 +4,17 @@ const FinalTide=(()=>{
 const kits=[
  ['meteor',4,'日冕风暴','陨石落地后，烈焰向外蔓延，沿途敌人各受一次灼烧冲击。','熔岩星井','吸引附近敌人，连续喷发三次。'],
  ['arc',3,'天雷三角','锁定至多三名强敌，依次落雷，再沿三角回路放电。','引雷蜂阵','三架僚机依次电击强敌，短暂定身。'],
- ['frost',5,'极地冰冠','冰牢升起冰柱，弹幕凝成冰矛。冰爆冻结周围目标，对受冻目标伤害翻倍。','冰封港湾','冻结一片尸群，防线获得 18 点护盾。'],
+ ['frost',5,'极地冰冠','冰牢升起冰柱，弹幕凝成冰矛。冰爆冻结周围目标，对受冻目标伤害翻倍。','冰封港湾','冻结一片尸群，防线获得 14 点护盾。'],
  ['drone',1,'天幕扫射','四机先扫，三机补射。每排各命中一次，基础伤害 42 / 64。','磁轨双翼','两架磁轨机从防线交叉北上，两条航线各可命中一次。'],
  ['rift',0,'黑洞视界','牵引更远的敌人，收缩后在中心爆发，对首领格外有效。','焚星坍缩','引爆两轮星火，第二轮对灼烧中的敌人造成双倍伤害。'],
- ['siren',2,'鲸落长歌','追加两道扇形冲击，震退沿途敌人，修复 16 点耐久。','寒潮回音','霜浪沿街推进，震退并减速经过的敌人。']
+ ['siren',2,'鲸落长歌','追加两道扇形冲击，震退沿途敌人，修复 12 点耐久。','寒潮回音','霜浪沿街推进，震退并减速经过的敌人。']
 ].map(([k,pair,name,desc,combo,bonus],i)=>({k,i,pair,name,desc,combo,bonus}));
 const by=Object.fromEntries(kits.map(t=>[t.k,t]));
 const mixed=counts=>kits.find(s=>counts[s.k]===2&&counts[kits[s.pair].k]===1);
 const label=(s,L)=>L.titles[s.i]+' ×2 ＋ '+L.titles[s.pair]+' ×1';
 const tactics=['贴近防线时震退敌人，或在雾笛冷却时接手控场。','修补受损防线，面对首领或密集敌群时可提前补盾。','耐久不足时持续修复，面对首领或密集敌群时可提前补盾。','遇到隐身、晶甲、首领或密集敌群时标记。','优先对付首领、密集敌群或逼近防线的敌人。','优先拦截首领冲击，紧急时直接照射前排强敌。'];
 const breeds=[
- ['盐甲行者','琥珀甲壳抵消首次伤害的 82%，冰霜或雾笛可以直接破壳。','#ffbf66'],
+ ['盐甲行者','琥珀甲壳抵消首次伤害的 60%，冰霜或雾笛可以直接破壳。','#ffbf66'],
  ['疾鳍行者','珊瑚背鳍发亮时高速突进，受冻、眩晕或感电后恢复常速。','#ff8067'],
  ['电囊行者','背着蓝色电囊，雷电伤害提高 45%，非雷系伤害降低 35%。','#7cdfff']
 ];
@@ -46,12 +46,12 @@ function shell(g,z,source,dmg,element){
  return dmg
 }
 function finish(g,z,source){
- if(['rift','collapse'].includes(source))return 'void';
+ if(['rift','collapse','abyss','graviton'].includes(source))return 'void';
  if(source==='drone')return 'ion';
  if(source==='horn')return 'wave';
- if(['frost','shard','hail'].includes(source)||source==='post'&&g.tower===1)return 'ice';
+ if(['frost','shard','hail','rime','glaze'].includes(source)||source==='post'&&g.tower===1)return 'ice';
  if(['meteor','fire','solar','thaw','orbit','towerSun'].includes(source))return 'fire';
- if(['arc','storm','shock','net'].includes(source)||source==='hero'&&g.leader===4||source==='post'&&g.tower===0)return 'spark';
+ if(['arc','storm','shock','net','plasma','squall'].includes(source)||source==='hero'&&g.leader===4||source==='post'&&g.tower===0)return 'spark';
  return z.cold>0?'ice':z.scorch>0?'fire':z.charge>0?'spark':'fall'
 }
 function captain(g){
@@ -116,7 +116,7 @@ function trigger(g,k,z,mix=false){
  g.emit('finisher',{k,mix,z:{x,y,size:0},first:mix?s.rounds===1:s.casts[k]===1});
  if(k==='siren'&&!mix||k==='frost'&&mix){
    const hp=g.hp,shield=g.shield;
-   if(mix)g.shield=Math.min(100,g.shield+14);else g.hp=Math.min(g.max,g.hp+12);
+   if(mix)g.shield=Math.max(g.shield,Math.min(160,g.shield+14));else g.healWall(12,true);
    support(g,mix?'mix':k,hp,shield)
  }
 }

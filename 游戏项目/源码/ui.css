@@ -2958,3 +2958,378 @@ body.visual-v4 .portraitBanner:hover .avatar{translate:0 -2px;scale:1.012}
  body.visual-v4 .faces button[aria-pressed=true] .avatar{transform:none}
 }
 
+/* ===== V20.0 里程碑 2：战术核心定向 / 战地抉择二选一 / 分支锁定 ===== */
+.tacticsBox{
+ margin:10px 0 12px;padding:11px 12px;border-radius:6px;
+ border:1px solid #6b919d55;
+ background:linear-gradient(155deg,#102a38eb,#071823f5 72%);
+ box-shadow:inset 0 1px #e2f5f016,0 8px 22px #0004
+}
+.tacticsBox.focused{border-color:#68d6c766}
+.tacticsHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.tacticsHead b{display:inline-flex;align-items:center;gap:6px;font-size:14px;letter-spacing:.06em;color:#fff0d4}
+.tacticsHead b svg{color:#ffaf60;width:16px;height:16px}
+.tacticsModes{display:inline-flex;gap:4px;padding:2px;border-radius:5px;background:#05131c;border:1px solid #597c8852}
+.tacticsModes button{
+ min-height:26px;padding:0 10px;border-radius:3px;font-size:12px;letter-spacing:.04em;color:#9eb8c1;
+ background:transparent;transition:background-color .15s,color .15s,box-shadow .15s
+}
+.tacticsModes button[aria-pressed="true"]{
+ color:#071720;background:linear-gradient(160deg,#89f5df,#4ecdb8);box-shadow:0 0 10px #5ce2cc4d
+}
+.tacticsRow{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:7px;margin-top:6px}
+.tacticsRow>span{font-size:12px;font-weight:800;color:#9cc0c9;letter-spacing:.04em}
+.tacticsRow>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.tacPill{
+ flex-direction:column;gap:2px;padding:5px 2px;border-radius:4px;min-height:42px;
+ border:1px solid #5374804a;background:#091e2ad9;color:#a5bec7;font-size:11px;line-height:1.15
+}
+.tacPill svg{width:15px;height:15px;color:var(--hue);opacity:.82}
+.tacPill[aria-pressed="true"]{
+ border-color:var(--hue);color:#fff9ec;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--hue) 30%,#122b38),#0a1d28 84%);
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 48%,transparent),0 4px 12px color-mix(in srgb,var(--hue) 26%,transparent)
+}
+.tacPill[aria-pressed="true"] svg{opacity:1;filter:drop-shadow(0 0 5px var(--hue))}
+.tacPill.paired{border-style:dashed;border-color:color-mix(in srgb,var(--hue) 45%,#4b6772);opacity:.72}
+.tacticsSyn{
+ margin-top:8px;padding:7px 9px;border-radius:4px;
+ border-left:2px solid #75f0da;background:#061722bf;
+ display:flex;flex-direction:column;gap:2px
+}
+.tacticsSyn strong{font-size:12.5px;color:#8cf7e3;letter-spacing:.03em}
+.tacticsSyn small{font-size:11.5px;color:#9eb9c2;line-height:1.4}
+.tacticsFree{margin:2px 0 0;font-size:12.5px;line-height:1.5;color:#a9c4cd}
+
+/* 战地抉择二选一弹窗 */
+#panel.decision{width:min(100%,650px)}
+#panel.decision:before{background:linear-gradient(90deg,#70f2db,#ff9852);width:36%}
+.decideLead{margin:0 0 14px;font-size:14px;color:#bed4dc}
+.decideLead strong{color:#ffe29a}
+#decisionCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.decideCard{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:10px;
+ padding:14px 13px;border-radius:6px;
+ border:1px solid color-mix(in srgb,var(--dc) 46%,#65848f);
+ background:radial-gradient(circle at 86% 10%,color-mix(in srgb,var(--dc) 16%,transparent),transparent 54%),linear-gradient(160deg,#122d3d,#081924 78%);
+ box-shadow:inset 0 1px #eefcf81a,0 10px 26px #01091073;
+ animation:cardDealV4 .24s cubic-bezier(.16,.84,.24,1) both
+}
+.decideCard:nth-child(2){animation-delay:.05s}
+@media(hover:hover){
+ .decideCard:hover{
+  transform:translateY(-3px);filter:brightness(1.08);
+  border-color:var(--dc);
+  box-shadow:inset 0 1px #ffffff2e,0 12px 30px color-mix(in srgb,var(--dc) 28%,#000)
+ }
+}
+.decideTop{display:flex;align-items:center;gap:10px}
+.decideTop i{
+ width:38px;height:38px;flex:none;border-radius:5px;color:var(--dc);
+ border:1px solid color-mix(in srgb,var(--dc) 55%,#76939c);
+ background:radial-gradient(circle at 38% 30%,color-mix(in srgb,var(--dc) 26%,#15313f),#081721 76%)
+}
+.decideTop i svg{width:21px;height:21px}
+.decideTop strong{display:block;font-size:17px;letter-spacing:.04em;color:#fff6e5}
+.decideTop small{display:block;margin-top:2px;font-size:12px;color:var(--dc);letter-spacing:.05em}
+.decideGain,.decideCost{
+ display:flex;align-items:flex-start;gap:8px;padding:8px 9px;border-radius:4px;font-size:13px;line-height:1.48;font-weight:500
+}
+.decideGain{background:#0b2d29bf;border:1px solid #59e3bd42;color:#d6fff0}
+.decideGain b{
+ flex:none;font-size:11px;font-weight:900;padding:2px 6px;border-radius:3px;letter-spacing:.05em;
+ background:#57e5be29;color:#7ff8d5;border:1px solid #63ebca55
+}
+.decideCost{background:#30151bbf;border:1px solid #ff7d5c45;color:#ffd9cf}
+.decideCost b{
+ flex:none;font-size:11px;font-weight:900;padding:2px 6px;border-radius:3px;letter-spacing:.05em;
+ background:#ff714d26;color:#ff9b7d;border:1px solid #ff876459
+}
+.decideHistory{
+ margin-top:12px;padding-top:10px;border-top:1px solid #64899638;
+ display:flex;flex-wrap:wrap;align-items:center;gap:6px
+}
+.decideHistory span{
+ font-size:12px;padding:3px 8px;border-radius:3px;
+ background:#071924;border:1px solid #658e9b4d;color:#b8d7e0
+}
+
+/* 局内右侧栏已签战地抉择 & 分支锁定提示 */
+.kitDecisions{margin-top:14px;padding-top:11px;border-top:1px solid #678f9c3d;display:flex;flex-direction:column;gap:7px}
+.kitDecisions>small{font:700 12px var(--mono);color:#ffad68;letter-spacing:.08em}
+.kitDec{
+ display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:4px;
+ border:1px solid color-mix(in srgb,var(--dc) 38%,#53737f);
+ background:#081c28cc
+}
+.kitDec i{color:var(--dc);margin-top:1px;flex:none}
+.kitDec i svg{width:15px;height:15px}
+.kitDec span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.kitDec b{font-size:12.5px;color:#fff2dc;line-height:1.25}
+.kitDec em{font-style:normal;font-size:11px;color:#a5c4ce;line-height:1.3}
+.pathLockNote{
+ display:flex;align-items:center;gap:7px;margin:0 0 10px!important;padding:8px 10px;border-radius:4px;
+ background:#2b1a14c9;border:1px solid #ff9a5a66;color:#ffdcb6!important;font-size:13px!important
+}
+.pathLockNote svg{width:16px;height:16px;color:#ffaa64;flex:none}
+.recipeBtn.lockedPath{border-color:#d89c6066;color:#ffd7a8}
+
+@media(max-width:600px){
+ #decisionCards{grid-template-columns:1fr}
+ .tacticsRow>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+ .decideCard{animation:none}
+}
+
+/* ===== V20.0 里程碑 3：潮汐契约 / 六系潮位殿堂 / 军需熔炼 / 契约战报 ===== */
+.contractBar{
+ width:100%;display:flex;align-items:center;gap:10px;text-align:left;
+ margin:0 0 12px;padding:10px 12px;border-radius:6px;
+ border:1px solid #6b919d55;
+ background:linear-gradient(150deg,#122938eb,#081823f5 76%);
+ box-shadow:inset 0 1px #e8f8f414,0 6px 18px #0004
+}
+.contractBar>i{
+ width:34px;height:34px;flex:none;border-radius:5px;color:#9fc1cc;
+ border:1px solid #597b8859;background:#081c27
+}
+.contractBar>i svg{width:19px;height:19px}
+.contractBar>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.contractBar>div b{font-size:13.5px;letter-spacing:.05em;color:#fff0d4}
+.contractBar>div small{font-size:11.5px;color:#9db9c2;line-height:1.35}
+.contractBar>span{
+ flex:none;display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:800;
+ color:#8cf7e3;letter-spacing:.05em
+}
+.contractBar>span svg{width:14px;height:14px}
+.contractBar.locked{opacity:.72;cursor:default}
+.contractBar.locked>i{color:#7d98a1}
+.contractBar.active{
+ border-color:#ffad5c88;
+ background:radial-gradient(circle at 14% 20%,#ff984826,transparent 54%),linear-gradient(150deg,#2d2023eb,#0d1924f5 76%);
+ box-shadow:inset 0 1px #ffdfaa29,0 8px 22px #1a0b0466
+}
+.contractBar.active>i{
+ color:#ffd27a;border-color:#ffae5c75;
+ background:radial-gradient(circle at 40% 30%,#4d3124,#1a141b 78%)
+}
+.contractBar.active>div b{color:#ffe6b5}
+.contractBar.active>div small{color:#f2c99e}
+.contractBar.active>span{color:#ffc774}
+
+/* 潮汐契约配置弹窗 */
+#panel.contractsPanel{width:min(100%,720px)}
+#panel.contractsPanel:before{background:linear-gradient(90deg,#ffad5c,#ff653b,#70f2db);width:42%}
+.contractBanner{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+ margin-bottom:10px
+}
+.contractBanner>div{
+ padding:10px 12px;border-radius:5px;border:1px solid #6387944d;
+ background:linear-gradient(155deg,#102938,#071722);
+ display:flex;flex-direction:column;gap:2px
+}
+.contractBanner small{font-size:11.5px;color:#98b6c0;letter-spacing:.06em}
+.contractBanner strong{font:900 22px/1.1 var(--mono);color:#ffe4a6}
+.contractBanner em{font-style:normal;font-size:13px;font-weight:700;color:#8bb0bc}
+.contractYield{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
+ margin-bottom:12px
+}
+.contractYield span{
+ padding:7px 8px;border-radius:4px;text-align:center;
+ border:1px solid #ffad5c4d;background:#291b18cc;
+ font-size:11.5px;color:#dfc3a7;display:flex;flex-direction:column;gap:2px
+}
+.contractYield b{font:800 14px var(--mono);color:#ffd585}
+.contractLead{
+ margin:0 0 12px!important;padding:9px 11px;border-radius:5px;
+ background:#081c28cc;border-left:2px solid #72f0da;
+ font-size:13px!important;line-height:1.55!important;color:#bdd5dd!important
+}
+.contractLead strong{color:#8af7e2}
+.contractPresets{
+ display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px
+}
+.contractPresets button{
+ min-height:31px;padding:0 11px;border-radius:4px;font-size:12.5px;
+ border:1px solid #5f839059;background:#0a1f2d;color:#bdd3db
+}
+.contractPresets button b{font:800 12px var(--mono);color:#ffbb6e;margin-left:2px}
+.contractPresets button[aria-pressed="true"]{
+ border-color:#ffad5c;color:#fff4dc;
+ background:linear-gradient(155deg,#4b2c20,#211924);
+ box-shadow:0 0 12px #ff8c423b
+}
+.contractPresets button:disabled{opacity:.42}
+
+/* 六系独立最高潮位殿堂 */
+.contractHall{
+ padding:10px 11px;margin-bottom:13px;border-radius:6px;
+ border:1px solid #5d82904a;background:#071823d9
+}
+.hallHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.hallHead b{font-size:13px;color:#ffecc9;letter-spacing:.05em}
+.hallHead small{font-size:11.5px;color:#8fb2be}
+.schoolTideGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.schoolTide{
+ display:flex;flex-direction:column;align-items:center;gap:3px;
+ padding:7px 4px;border-radius:5px;
+ border:1px solid #4e6e7a4a;background:#0b202d;color:#95b1bb
+}
+.schoolTide i{color:var(--hue);opacity:.78}
+.schoolTide i svg{width:16px;height:16px}
+.schoolTide span{font-size:11.5px;font-weight:700}
+.schoolTide b{font:800 14px/1 var(--mono);color:#c3d7de}
+.schoolTide b small{font-size:10px;color:#7e9ca6;font-weight:600}
+.schoolTide.lit{
+ border-color:color-mix(in srgb,var(--hue) 48%,#5f808c);
+ background:linear-gradient(165deg,color-mix(in srgb,var(--hue) 18%,#0f2735),#091a25)
+}
+.schoolTide.lit i{opacity:1}
+.schoolTide.lit b{color:#fff3d6}
+.schoolTide.cur{
+ border-color:var(--hue);
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 48%,transparent),0 4px 12px color-mix(in srgb,var(--hue) 26%,transparent)
+}
+
+/* 契约条款分组与卡片 */
+.clauseGroup{margin-bottom:12px}
+.clauseGroup h3{
+ font-size:12.5px;letter-spacing:.1em;color:#9fc2cc;
+ margin:0 0 7px;padding-left:8px;border-left:2px solid #ff9a52
+}
+.clauseGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.clauseBtn{
+ display:flex;align-items:flex-start;justify-content:flex-start;text-align:left;gap:9px;
+ padding:10px 10px;border-radius:5px;
+ border:1px solid #5679864d;
+ background:linear-gradient(155deg,#0f2736,#081924 78%);
+ color:#c2d7de;transition:border-color .15s,background-color .15s,transform .15s,box-shadow .15s
+}
+.clauseBtn>i{
+ width:32px;height:32px;flex:none;border-radius:4px;margin-top:1px;color:var(--cc);
+ border:1px solid color-mix(in srgb,var(--cc) 42%,#557580);
+ background:color-mix(in srgb,var(--cc) 14%,#091b26)
+}
+.clauseBtn>i svg{width:17px;height:17px}
+.clauseBtn>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.clauseBtn strong{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+ font-size:13.5px;color:#f5eee1
+}
+.clauseBtn strong b{
+ flex:none;font:800 11px var(--mono);padding:2px 6px;border-radius:3px;
+ background:#071721;border:1px solid color-mix(in srgb,var(--cc) 48%,#5e7e8a);
+ color:var(--cc)
+}
+.clauseBtn small{font-size:12px;line-height:1.42;font-weight:500;color:#9eb9c3}
+.clauseBtn[aria-pressed="true"]{
+ border-color:var(--cc);
+ background:radial-gradient(circle at 90% 15%,color-mix(in srgb,var(--cc) 22%,transparent),transparent 58%),linear-gradient(155deg,#1d2b38,#0c1c28 78%);
+ box-shadow:inset 0 1px #ffffff24,0 6px 18px color-mix(in srgb,var(--cc) 24%,#000)
+}
+.clauseBtn[aria-pressed="true"] strong{color:#fff8e8}
+.clauseBtn[aria-pressed="true"] strong b{background:var(--cc);color:#0b1720;border-color:transparent}
+.clauseBtn[aria-pressed="true"] small{color:#d8eaef}
+
+/* 防线 / 研究所满级军需熔炼卡片 */
+.smeltCard{
+ margin-top:14px;padding:13px 14px;border-radius:6px;
+ border:1px solid #6b919d52;
+ background:linear-gradient(130deg,#122d3b,#081924 72%);
+ box-shadow:inset 0 1px #eefbf516,0 10px 26px #0004
+}
+.smeltCard.locked{border-style:dashed;opacity:.82}
+.smeltCard.ready{
+ border-color:#ffbe6b70;
+ background:radial-gradient(circle at 88% 18%,#ffaa4c1f,transparent 46%),linear-gradient(130deg,#1e313a,#0a1a25 74%)
+}
+.smeltHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.smeltHead b{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:#fff0d4;letter-spacing:.05em}
+.smeltHead b svg{width:17px;height:17px;color:#ffcb70}
+.smeltHead>span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#a8c8d1}
+.smeltCard>p{margin:0;font-size:13px;line-height:1.55;color:#b8d1d9}
+.smeltCard>p strong{color:#ffe09c}
+.smeltBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
+.smeltBtns button{
+ min-height:42px;padding:6px 8px;border-radius:4px;flex-direction:column;gap:1px;
+ font-size:13px;border:1px solid #6c96a15c;background:#102b38;color:#eaf5f7
+}
+.smeltBtns button small{font:700 11px var(--mono);color:#ffd27c}
+.smeltBtns button.primary{min-height:42px;border:none;font-size:13.5px}
+.smeltBtns button.primary small{color:#351908}
+.smeltBtns button:disabled{opacity:.42;filter:saturate(.35)}
+
+/* 战中右侧栏契约胶囊 & 结算页契约战报 */
+.kitContracts{margin-top:12px;padding-top:10px;border-top:1px solid #678f9c3d;display:flex;flex-direction:column;gap:6px}
+.kitContracts>small{font:700 12px var(--mono);color:#ffbe70;letter-spacing:.08em}
+.kitConTags{display:flex;flex-wrap:wrap;gap:5px}
+.kitConTags span{
+ font-size:11px;font-weight:700;padding:2px 6px;border-radius:3px;
+ border:1px solid color-mix(in srgb,var(--cc) 48%,#557580);
+ background:#081c28d9;color:color-mix(in srgb,var(--cc) 65%,#fff4df)
+}
+.contractRecap{
+ margin-top:10px;padding:10px 12px;border-radius:6px;
+ border:1px solid #ffba6375;
+ background:radial-gradient(circle at 90% 15%,#ff9f4326,transparent 52%),linear-gradient(145deg,#282227,#0c1c28 76%);
+ box-shadow:inset 0 1px #ffebc424
+}
+.contractRecap .crHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.contractRecap .crHead b{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#ffe6b0}
+.contractRecap .crHead b svg{width:16px;height:16px;color:#ffc45e}
+.contractRecap .crHead em{
+ font-style:normal;font:800 11.5px var(--mono);padding:2px 7px;border-radius:3px;
+ background:#ffbe6b24;border:1px solid #ffc9785e;color:#ffd98f
+}
+.contractRecap .crBody{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#d6e6eb;line-height:1.45}
+.contractRecap .crBody strong{color:#8df7e2}
+
+@media(max-width:600px){
+ .contractBanner,.clauseGrid{grid-template-columns:1fr}
+ .contractYield{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .schoolTideGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .smeltBtns{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ .clauseBtn{transition:none}
+}
+
+/* ===== V20.0 P2：11 组融合试演多行自适应 & 战报四大桶占比汇总 ===== */
+.theater.fusionTracks .tracks{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px
+}
+.theater.fusionTracks .tracks button{
+ flex-direction:row;gap:4px;padding:6px 4px;font-size:12px;min-height:34px
+}
+.theater.fusionTracks .tracks .fusedOrbs{display:inline-flex;align-items:center;gap:1px}
+.theater.fusionTracks .tracks .fusedOrbs svg{width:1.25em;height:1.25em}
+.theater.fusionTracks .tracks span{width:auto;white-space:nowrap}
+@media(max-width:600px){
+ .theater.fusionTracks .tracks{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .theater.fusionTracks .tracks button{font-size:11px;padding:5px 3px;min-height:30px}
+}
+
+.rankBuckets{
+ margin:8px 0 10px;padding:9px 10px;border-radius:5px;
+ border:1px solid #597c8847;background:#061722cf;
+ display:flex;flex-direction:column;gap:8px
+}
+.bucketBar{
+ display:flex;height:7px;border-radius:4px;overflow:hidden;
+ background:#0b2330;gap:1px
+}
+.bucketBar i{display:block;height:100%;min-width:3px}
+.bucketGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
+.bucketCell{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+ font-size:12px;color:#d6e7ec
+}
+.bucketCell.dim{opacity:.48}
+.bucketCell span{display:inline-flex;align-items:center;gap:5px;color:#a8c4cd}
+.bucketCell span i{width:8px;height:8px;border-radius:2px;background:var(--bc);flex:none}
+.bucketCell b{font:800 12px var(--mono);color:#fff2d6}
+.bucketCell b small{font-size:11px;color:var(--bc);margin-left:2px;font-weight:700}
+
